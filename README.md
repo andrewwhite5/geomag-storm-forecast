@@ -74,12 +74,20 @@ Missing data: hours with missing truth are dropped. Hours with missing inputs us
 ## Changes to these rules
 
 - 2026-12-11, before any scoring: the training data DOI was corrected. 10.5281/zenodo.8329880 is the winners' code; the data is 10.5281/zenodo.8197443. No rule changed.
+- 2026-12-11, before any model was scored on 2021 onward (clarifications, no rule changed):
+  - The CNN also needs the monthly smoothed sunspot number. Source: SILSO (WDC-SILSO, Royal Observatory of Belgium, Brussels), 13-month smoothed total sunspot number. SILSO's smoothed values lag about 6 months, so a month without one uses the latest value published.
+  - OMNI 1-minute data for 2020 is downloaded only as the 7-day lead-in the CNN needs to forecast from 2021-01-01.
+  - At issue time t, a forecast knows Dst up to hour t-1 and solar wind up to t, as in MagNet. Persistence forecasts both t0 and t+1 as Dst(t-1).
+  - O'Brien-McPherron starts from the observed Dst(t-1) and steps the equation forward one hour at a time, driven by the OMNI hourly solar wind of hour t-1 (held for the second step). Constants: a = -4.4 nT/h per mV/m, Ec = 0.49 mV/m, tau = 2.40 exp(9.74/(4.69+VBs)) h, b = 7.26 nT/sqrt(nPa), c = 11 nT. Where the driver is missing it falls back to persistence, and those hours are counted.
+  - Storm metrics line forecasts up by target hour and are reported for t0 and t+1 separately. Hours are scored only where truth exists and every model has a forecast.
+  - The port check copies the competition harness (drivendataorg/noaa-runtime): every hourly label from 7 days into each test period except the last hour, inputs from t-7 days to t-1 minute, RMSE pooling t0 and t+1. The competition reports 11.1 to 11.5 nT for the top four on the private test set.
 
 ## Data credits
 
 - Dst: The Dst index used in this project was provided by the WDC for Geomagnetism, Kyoto (https://wdc.kugi.kyoto-u.ac.jp/wdc/Sec3.html). Provisional Dst is for non-commercial use only. We thank the geomagnetic observatories (Kakioka [JMA], Honolulu and San Juan [USGS], Hermanus [RSA], Alibag [IIG]), NiCT, INTERMAGNET, and many others for their cooperation in making the provisional Dst index available.
   - Reference: World Data Center for Geomagnetism, Kyoto, M. Nose, T. Iyemori, M. Sugiura, T. Kamei, A. Matsuoka, S. Imajo, and T. Kotani (2015), Geomagnetic Dst index, doi:10.17593/14515-74000.
 - OMNI: NASA GSFC SPDF, OMNIWeb.
+- Sunspot number: WDC-SILSO, Royal Observatory of Belgium, Brussels.
 - MagNet data and models: NOAA NCEI, CIRES and DrivenData. Nair et al. 2023, Space Weather, doi:10.1029/2023SW003514. Data: doi:10.5281/zenodo.8197443 (CC BY 4.0). Code: doi:10.5281/zenodo.8329880 (MIT); the 2nd place model is by Belinda Trotta.
 
 ## License
@@ -89,5 +97,9 @@ Code in this repo is MIT licensed (see `LICENSE`). The data keeps its providers'
 ## Running
 
 ```
+uv run python -m geomag_storm_forecast.download      # data into data/raw/ (about 1.5 GB)
+uv run python -m geomag_storm_forecast.storms        # storm list -> results/storm_list.csv
+uv run python -m geomag_storm_forecast.port_check --seeds 0 1 2 3 4   # retrain CNN, score on MagNet private test
+uv run python -m geomag_storm_forecast.evaluate --cnn2 0 1 2 3 4      # score 2021 onward
 uv run jupyter lab
 ```

@@ -1,0 +1,9 @@
+{
+ "scored_from": "2021-01-01 02:00:00",
+ "scored_to": "2026-10-31 23:00:00",
+ "hours_scored": 51118,
+ "hours_missing_input": {
+  "persistence": 1,
+  "obrien_mcpherron": 1131
+ }
+}
