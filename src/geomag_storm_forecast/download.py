@@ -99,9 +99,11 @@ def get_kyoto(today: dt.date) -> list[str]:
 
 def get_omni(today: dt.date) -> None:
     # The current year's file grows as OMNI catches up, so always refresh it.
-    for year in range(FIRST_YEAR, today.year + 1):
+    # 1-minute data starts a year early: the CNN needs 7 days of lead-in before 2021-01-01.
+    for year in range(FIRST_YEAR - 1, today.year + 1):
         force = year >= today.year - 1
-        fetch(OMNI_HOUR.format(year=year), RAW / "omni" / f"omni2_{year}.dat", force=force)
+        if year >= FIRST_YEAR:
+            fetch(OMNI_HOUR.format(year=year), RAW / "omni" / f"omni2_{year}.dat", force=force)
         fetch(OMNI_MIN.format(year=year), RAW / "omni" / f"omni_min{year}.asc", force=force)
 
 
@@ -113,7 +115,7 @@ def main() -> None:
     fetch(SILSO_SMOOTHED, RAW / "silso" / "SN_ms_tot_V2.0.csv", force=True)
     files = sorted(p for p in (RAW / "kyoto").glob("*") if p.is_file()) + sorted(
         p for p in (RAW / "omni").glob("*") if p.is_file()
-    )
+    ) + [RAW / "silso" / "SN_ms_tot_V2.0.csv"]
     MANIFEST.parent.mkdir(exist_ok=True)
     MANIFEST.write_text(json.dumps({
         "downloaded_utc": today.isoformat(),
