@@ -103,3 +103,10 @@ uv run python -m geomag_storm_forecast.port_check --seeds 0 1 2 3 4   # retrain 
 uv run python -m geomag_storm_forecast.evaluate --cnn2 0 1 2 3 4      # score 2021 onward
 uv run jupyter lab
 ```
+
+Training uses every CPU core by default. To leave the PC free, cap the cores (slower, same results) and run at low priority, in PowerShell:
+
+```
+$env:GEOMAG_THREADS = 6
+cmd /c "start /belownormal /b /wait uv run python -m geomag_storm_forecast.port_check --seeds 1 2 3 4"
+```
