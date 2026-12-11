@@ -36,6 +36,13 @@ os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "2")
 import keras  # noqa: E402
 import tensorflow as tf  # noqa: E402
 
+# CPU use: GEOMAG_THREADS caps how many cores TensorFlow and the prediction workers use
+# (default: all). Fewer threads = slower but leaves the PC free for other things.
+THREADS = int(os.environ.get("GEOMAG_THREADS", "0")) or None
+if THREADS:
+    tf.config.threading.set_intra_op_parallelism_threads(THREADS)
+    tf.config.threading.set_inter_op_parallelism_threads(2)
+
 WINDOW = 6 * 24 * 7  # 1008 ten-minute steps = 7 days
 N_FEATURES = 13
 FEATS = ["bt", "density", "speed", "bx_gsm", "by_gsm", "bz_gsm", "smoothed_ssn"]
@@ -246,7 +253,7 @@ def load_ensemble(model_dir: Path):
 
 
 def predict_period(solar: pd.DataFrame, sunspots: pd.DataFrame, times: pd.Series,
-                   models, norm: pd.DataFrame, workers: int = 8, chunk: int = 2000) -> pd.DataFrame:
+                   models, norm: pd.DataFrame, workers: int | None = None, chunk: int = 2000) -> pd.DataFrame:
     """Forecast t0 and t+1 for each time in `times` (one period), as the competition did:
     the input is solar wind from t-7 days to t-1 minute, and the latest sunspot number at or before t."""
     sw = solar.set_index("timedelta").sort_index()[["temperature"] + SHORT]
@@ -261,7 +268,7 @@ def predict_period(solar: pd.DataFrame, sunspots: pd.DataFrame, times: pd.Series
     pos = ((times - start) // pd.Timedelta("1min")).to_numpy()
     assert (pos - 7 * 24 * 60 >= 0).all()
     out = []
-    with ProcessPoolExecutor(workers) as ex:
+    with ProcessPoolExecutor(workers or THREADS or 8) as ex:
         for c in range(0, len(times), chunk):
             jobs = [(arr[p - 7 * 24 * 60:p], s, norm) for p, s in zip(pos[c:c + chunk], ssn_at[c:c + chunk])]
             X = np.stack(list(ex.map(_window_features, jobs, chunksize=50)))
