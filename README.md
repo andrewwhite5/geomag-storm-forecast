@@ -27,7 +27,8 @@ The MagNet winners (2021) were only tested publicly up to May 2022 (Nair et al. 
 
 - **Truth:** Kyoto WDC hourly Dst, provisional values for 2021 onward (final values only reach 2020). The download date is recorded, because provisional values can be revised.
 - **Model inputs:** NASA OMNI solar wind (hourly and 1-minute) for 2021 onward. The models were trained on raw real-time L1 data, so OMNI's cleaned, time-shifted data is a known mismatch. See Limitations.
-- **Training data:** the MagNet dataset (Zenodo, DOI 10.5281/zenodo.8329880), used as in the competition.
+- **Training data:** the MagNet dataset (Zenodo, DOI 10.5281/zenodo.8197443): `public.zip` (train_a, train_b, train_c) for training and `private.zip` (test_a, test_b, test_c, the competition's private test set) for the port check, used as in the competition.
+- **Model code:** the MagNet winners' code (Zenodo, DOI 10.5281/zenodo.8329880, mirrored at `drivendataorg/magnet-geomagnetic-field`).
 - **Evaluation period:** 2021-01-01 to the last month of provisional Dst available at download time.
 
 ## Forecasts
@@ -72,13 +73,18 @@ Missing data: hours with missing truth are dropped. Hours with missing inputs us
 
 ## Changes to these rules
 
-None yet.
+- 2026-12-11, before any scoring: the training data DOI was corrected. 10.5281/zenodo.8329880 is the winners' code; the data is 10.5281/zenodo.8197443. No rule changed.
 
 ## Data credits
 
-- Dst: World Data Center for Geomagnetism, Kyoto. Provisional Dst is for non-commercial use with citation. (Add the exact citation text from the WDC site.)
+- Dst: The Dst index used in this project was provided by the WDC for Geomagnetism, Kyoto (https://wdc.kugi.kyoto-u.ac.jp/wdc/Sec3.html). Provisional Dst is for non-commercial use only. We thank the geomagnetic observatories (Kakioka [JMA], Honolulu and San Juan [USGS], Hermanus [RSA], Alibag [IIG]), NiCT, INTERMAGNET, and many others for their cooperation in making the provisional Dst index available.
+  - Reference: World Data Center for Geomagnetism, Kyoto, M. Nose, T. Iyemori, M. Sugiura, T. Kamei, A. Matsuoka, S. Imajo, and T. Kotani (2015), Geomagnetic Dst index, doi:10.17593/14515-74000.
 - OMNI: NASA GSFC SPDF, OMNIWeb.
-- MagNet data and models: NOAA NCEI, CIRES and DrivenData. Nair et al. 2023, Space Weather, doi:10.1029/2023SW003514.
+- MagNet data and models: NOAA NCEI, CIRES and DrivenData. Nair et al. 2023, Space Weather, doi:10.1029/2023SW003514. Data: doi:10.5281/zenodo.8197443 (CC BY 4.0). Code: doi:10.5281/zenodo.8329880 (MIT); the 2nd place model is by Belinda Trotta.
+
+## License
+
+Code in this repo is MIT licensed (see `LICENSE`). The data keeps its providers' terms above; in particular provisional Dst is for non-commercial use.
 
 ## Running
 
