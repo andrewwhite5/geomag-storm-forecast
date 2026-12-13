@@ -19,7 +19,7 @@ The MagNet winners (2021) were only tested publicly up to May 2022 (Nair et al. 
 | 2nd place CNN ensemble | `drivendataorg/magnet-geomagnetic-field` | Ported to current TensorFlow/Keras, then retrained |
 | 1st place, others | same repo | Later, if time allows |
 
-**Port check.** Before scoring new data, each ported model is retrained on the original MagNet data and scored on the original test set. It must land within about 5% of its published RMSE (2nd place: 11.25 nT). If it doesn't, the port is fixed before going further.
+**Port check.** Before scoring new data, each ported model is retrained on the original MagNet data and scored on the original test set. It must land within about 5% of its published RMSE (2nd place: 11.25 nT). If it doesn't, the port is fixed before going further. **Result: missed (5.3% above).** See [Port check result](#port-check-result).
 
 **Seeds.** Each model is trained 5 times with different random seeds. Results report the mean and the spread.
 
@@ -81,6 +81,23 @@ Missing data: hours with missing truth are dropped. Hours with missing inputs us
   - O'Brien-McPherron starts from the observed Dst(t-1) and steps the equation forward one hour at a time, driven by the OMNI hourly solar wind of hour t-1 (held for the second step). Constants: a = -4.4 nT/h per mV/m, Ec = 0.49 mV/m, tau = 2.40 exp(9.74/(4.69+VBs)) h, b = 7.26 nT/sqrt(nPa), c = 11 nT. Where the driver is missing it falls back to persistence, and those hours are counted.
   - Storm metrics line forecasts up by target hour and are reported for t0 and t+1 separately. Hours are scored only where truth exists and every model has a forecast.
   - The port check copies the competition harness (drivendataorg/noaa-runtime): every hourly label from 7 days into each test period except the last hour, inputs from t-7 days to t-1 minute, RMSE pooling t0 and t+1. The competition reports 11.1 to 11.5 nT for the top four on the private test set.
+
+- 2026-12-13, after seeing the port check result, but before any CNN was scored on 2021 onward: the original port check stays as written and is recorded as missed. Two checks were added afterwards. See [Port check result](#port-check-result).
+
+## Port check result
+
+**The original check was missed.** The ported 2nd place CNN averages 11.85 nT over 5 seeds (standard deviation 0.06), which is 5.3% above the published 11.25 nT. The 5% limit was a rule of thumb, chosen without a source.
+
+**Likely reason: the target covers different hours.** The competition split its test hours into two groups and scored them separately. Nair et al. 2023 (Figure 9) give the 2nd place model 11.25 nT on the private group and 12.0 nT on the public group, which had more storms. The published test file appears to contain both groups together, and this repo scores all of it. The size of each group isn't published, so this explanation isn't confirmed. An even split would give about 11.6 nT.
+
+**Checks added on 2026-12-13, after seeing the result above:**
+
+| Check | Limit | Result |
+|---|---|---|
+| Is the port faithful? Port against the author's unmodified code, run in its original software versions and scored the same way | Averages of 5 runs each within 1% | Pending. One original run so far: 11.90 nT, so the port is 0.4% lower |
+| Does the score fit the published ones? | Between 11.25 and 12.0 nT | Consistent: 11.85 nT. This is a weak check, because the size of each group is unknown |
+
+The 1% limit is about twice the port's seed-to-seed variation (0.5%). It was set after the first original run and before the other four. The scripts are in `scripts/original_code/`.
 
 ## Data credits
 
