@@ -1,7 +1,7 @@
 [project]
 name = "geomag-storm-forecast"
 version = "0.1.0"
-description = "Add your description here"
+description = "Storm-by-storm audit of NOAA MagNet Dst forecasts for 2021 to 2026, against simple baselines"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
