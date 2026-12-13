@@ -94,10 +94,10 @@ Missing data: hours with missing truth are dropped. Hours with missing inputs us
 
 | Check | Limit | Result |
 |---|---|---|
-| Is the port faithful? Port against the author's unmodified code, run in its original software versions and scored the same way | Averages of 5 runs each within 1% | Pending. One original run so far: 11.90 nT, so the port is 0.4% lower |
+| Is the port faithful? Port against the author's unmodified code, run in its original software versions and scored the same way | Averages of 5 runs each within 1% | **Passed.** Both average 11.85 nT, less than 0.1% apart. Single runs of the original range from 11.70 to 11.96 nT, and of the port from 11.77 to 11.92 nT |
 | Does the score fit the published ones? | Between 11.25 and 12.0 nT | Consistent: 11.85 nT. This is a weak check, because the size of each group is unknown |
 
-The 1% limit is about twice the port's seed-to-seed variation (0.5%). It was set after the first original run and before the other four. The scripts are in `scripts/original_code/`.
+The 1% limit is about twice the port's seed-to-seed variation (0.5%). It was set after the first original run (11.90 nT) and before the other four. The scripts are in `scripts/original_code/`.
 
 ## Data credits
 
