@@ -182,7 +182,7 @@ uv run python -m geomag_storm_forecast.storms        # storm list -> results/sto
 uv run python -m geomag_storm_forecast.port_check --seeds 0 1 2 3 4   # retrain CNN, score on MagNet private test
 uv run python -m geomag_storm_forecast.port_check_lstm --seeds 0 1 2 3 4   # train and check the tutorial LSTM
 uv run python -m geomag_storm_forecast.storm_version                  # tune and train the storm-focused version
-uv run python -m geomag_storm_forecast.evaluate --cnn2 0 1 2 3 4      # score 2021 onward
+uv run python -m geomag_storm_forecast.evaluate --cnn2 0 1 2 3 4 --lstm 0 1 2 3 4   # score 2021 onward
 uv run jupyter lab
 ```
 
