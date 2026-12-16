@@ -4,6 +4,7 @@ Run with:
   uv run python -m geomag_storm_forecast.evaluate                      # baselines only
   uv run python -m geomag_storm_forecast.evaluate --cnn2 0 1 2 3 4     # plus CNN seeds, for the
       original and (if tuning chose one) the storm-focused version, scored together
+  uv run python -m geomag_storm_forecast.evaluate --cnn2 0 1 2 3 4 --lstm 0 1 2 3 4    # all models
 
 Forecasts are lined up by target hour: for target hour T, the "t0" forecast was issued
 at T and the "t+1" forecast at T-1. RMSE pools both horizons, as MagNet did.
@@ -51,6 +52,32 @@ def cnn2_forecasts(dst: pd.Series, seed: int, storm_weight: int = 1) -> pd.DataF
     last_hour = sw.set_index(t0 + sw["timedelta"])[["bt", "speed"]].notna().all(axis=1)
     ok = last_hour.astype(float).rolling(60).max().shift(1).reindex(out.index)
     out["missing_input"] = ~(ok > 0)
+    out.to_csv(cache)
+    return out
+
+
+def lstm_forecasts(dst: pd.Series, seed: int) -> pd.DataFrame:
+    """Tutorial LSTM driven by OMNI 1-minute data. Cached per seed."""
+    folder = ROOT / "models" / "lstm"
+    cache = folder / f"seed{seed}" / "omni_forecasts.csv"
+    if cache.exists():
+        return pd.read_csv(cache, index_col=0, parse_dates=True)
+    from geomag_storm_forecast.models import lstm
+
+    sw = data.omni_minute()
+    t0 = sw.index[0]
+    sw["bx_gse"] = sw["bx_gsm"]  # the x axis is the same in both systems
+    ok = sw[["bt", "speed"]].notna().all(axis=1).astype(float).rolling(60).max().shift(1)
+    sw = sw.reset_index(drop=True)
+    sw["timedelta"] = pd.timedelta_range(pd.Timedelta(0), periods=len(sw), freq="1min")
+    sw["period"] = "omni"
+    ss = data.smoothed_sunspots()
+    ss = pd.DataFrame({"timedelta": ss.index - t0, "smoothed_ssn": ss.to_numpy()})
+    times = pd.Series(dst.index[dst.index >= t0 + pd.Timedelta("7D")] - t0)
+    x = lstm.windows(lstm.hourly(sw).loc["omni"], ss, times, pd.read_csv(folder / "scaler.csv", index_col=0))
+    p = lstm.predict(lstm.load(folder / f"seed{seed}"), x)
+    out = pd.DataFrame({"t0": p[:, 0], "t1": p[:, 1]}, index=pd.DatetimeIndex(t0 + times, name="time"))
+    out["missing_input"] = ~(ok.reindex(out.index) > 0)
     out.to_csv(cache)
     return out
 
@@ -122,6 +149,7 @@ def main_measure(ps: pd.DataFrame, seeds: list[int]) -> dict:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--cnn2", type=int, nargs="*", default=[])
+    ap.add_argument("--lstm", type=int, nargs="*", default=[])
     args = ap.parse_args()
 
     dst = data.kyoto_dst()
@@ -133,11 +161,16 @@ def main() -> None:
     if weight:
         for seed in args.cnn2:
             raw[f"cnn2_storm_seed{seed}"] = cnn2_forecasts(dst, seed, weight)
+    for seed in args.lstm:
+        raw[f"lstm_seed{seed}"] = lstm_forecasts(dst, seed)
     missing = {k: int(v["missing_input"].reindex(dst.index).fillna(True).sum()) for k, v in raw.items()}
     fc = {k: by_target(v).reindex(dst.index) for k, v in raw.items()}
     if args.cnn2:  # ensemble mean over seeds is reported alongside each seed
         cols = [fc[f"cnn2_seed{s}"] for s in args.cnn2]
         fc["cnn2_seed_mean"] = sum(cols) / len(cols)
+    if args.lstm:
+        cols = [fc[f"lstm_seed{s}"] for s in args.lstm]
+        fc["lstm_seed_mean"] = sum(cols) / len(cols)
     if weight:
         cols = [fc[f"cnn2_storm_seed{s}"] for s in args.cnn2]
         fc["cnn2_storm_seed_mean"] = sum(cols) / len(cols)
@@ -152,7 +185,7 @@ def main() -> None:
     storms = pd.read_csv(RESULTS / "storm_list.csv", parse_dates=["min_time", "window_start", "window_end"])
     o = overall(obs.dropna(), {k: v.loc[ok] for k, v in fc.items()})
     ps = per_storm(obs, fc, storms)
-    tag = "with_cnn2" if args.cnn2 else "baselines"
+    tag = "all_models" if args.lstm else "with_cnn2" if args.cnn2 else "baselines"
     o.to_csv(RESULTS / f"overall_{tag}.csv", float_format="%.4f")
     ps.to_csv(RESULTS / f"per_storm_{tag}.csv", index=False, float_format="%.3f")
     if weight:

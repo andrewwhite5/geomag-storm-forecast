@@ -62,9 +62,9 @@ def omni_minute(years=None) -> pd.DataFrame:
 
     MagNet's bt is the field magnitude, and its bx_gsm equals bx_gse. Temperature in K.
     """
-    cols = {0: "year", 1: "doy", 2: "hour", 3: "minute", 13: "bt", 14: "bx_gsm", 17: "by_gsm",
+    cols = {0: "year", 1: "doy", 2: "hour", 3: "minute", 13: "bt", 14: "bx_gsm", 15: "by_gse", 16: "bz_gse", 17: "by_gsm",
             18: "bz_gsm", 21: "speed", 25: "density", 26: "temperature"}
-    fills = {"bt": 9999.99, "bx_gsm": 9999.99, "by_gsm": 9999.99, "bz_gsm": 9999.99,
+    fills = {"bt": 9999.99, "bx_gsm": 9999.99, "by_gse": 9999.99, "bz_gse": 9999.99, "by_gsm": 9999.99, "bz_gsm": 9999.99,
              "speed": 99999.9, "density": 999.99, "temperature": 9999999.0}
     parts = []
     for f in sorted((RAW / "omni").glob("omni_min*.asc")):
