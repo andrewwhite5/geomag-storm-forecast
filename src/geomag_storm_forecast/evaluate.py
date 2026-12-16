@@ -2,7 +2,8 @@
 
 Run with:
   uv run python -m geomag_storm_forecast.evaluate                      # baselines only
-  uv run python -m geomag_storm_forecast.evaluate --cnn2 0 1 2 3 4     # plus CNN seeds
+  uv run python -m geomag_storm_forecast.evaluate --cnn2 0 1 2 3 4     # plus CNN seeds, for the
+      original and (if tuning chose one) the storm-focused version, scored together
 
 Forecasts are lined up by target hour: for target hour T, the "t0" forecast was issued
 at T and the "t+1" forecast at T-1. RMSE pools both horizons, as MagNet did.
@@ -22,11 +23,13 @@ from geomag_storm_forecast.data import ROOT
 
 RESULTS = ROOT / "results"
 MODELS = ROOT / "models" / "cnn2"
+TUNING = RESULTS / "storm_version_tuning.json"
 
 
-def cnn2_forecasts(dst: pd.Series, seed: int) -> pd.DataFrame:
+def cnn2_forecasts(dst: pd.Series, seed: int, storm_weight: int = 1) -> pd.DataFrame:
     """2nd place CNN driven by OMNI 1-minute data. Cached per seed."""
-    cache = MODELS / f"seed{seed}" / "omni_forecasts.csv"
+    folder = MODELS if storm_weight == 1 else MODELS.with_name(f"cnn2_storm{storm_weight}")
+    cache = folder / f"seed{seed}" / "omni_forecasts.csv"
     if cache.exists():
         return pd.read_csv(cache, index_col=0, parse_dates=True)
     from geomag_storm_forecast.models import cnn2
@@ -41,7 +44,7 @@ def cnn2_forecasts(dst: pd.Series, seed: int) -> pd.DataFrame:
     ss = pd.DataFrame({"timedelta": ss.index - t0, "smoothed_ssn": ss.to_numpy()})
     times = pd.Series(dst.index[dst.index >= t0 + pd.Timedelta("7D")] - t0)
     norm = pd.read_csv(MODELS / "norm_df.csv", index_col=0)
-    pred = cnn2.predict_period(sw, ss, times, cnn2.load_ensemble(MODELS / f"seed{seed}"), norm)
+    pred = cnn2.predict_period(sw, ss, times, cnn2.load_ensemble(folder / f"seed{seed}"), norm)
     out = pd.DataFrame({"t0": pred["t0"].to_numpy(), "t1": pred["t1"].to_numpy()},
                        index=pd.DatetimeIndex(t0 + pred["timedelta"], name="time"))
     # missing input: no valid plasma or field data in the last hour before t
@@ -67,7 +70,7 @@ def overall(obs: pd.Series, fc: dict[str, pd.DataFrame]) -> pd.DataFrame:
     pers = fc["persistence"]
     for name, f in fc.items():
         r = {}
-        for label, mask in [("all", obs.notna()), ("dst<=-50", obs <= -50), ("dst<=-100", obs <= -100)]:
+        for label, mask in [("all", obs.notna()), ("quiet_dst>-50", obs > -50), ("dst<=-50", obs <= -50), ("dst<=-100", obs <= -100)]:
             e = pd.concat([f["f0"] - obs, f["f1"] - obs])[pd.concat([mask, mask])]
             ep = pd.concat([pers["f0"] - obs, pers["f1"] - obs])[pd.concat([mask, mask])]
             r[f"rmse_{label}"] = rmse(e)
@@ -98,6 +101,24 @@ def per_storm(obs: pd.Series, fc: dict[str, pd.DataFrame], storms: pd.DataFrame)
     return pd.DataFrame(rows)
 
 
+def main_measure(ps: pd.DataFrame, seeds: list[int]) -> dict:
+    """README main measure: |peak error| per storm averaged over seeds, storm version minus
+    original, with a 95% bootstrap interval that resamples storms. Both horizons; t+1 is the main one."""
+    out = {}
+    for hz, g in ps.groupby("horizon"):
+        a = g.assign(size=g["peak_error"].abs()).pivot(index="storm_id", columns="model", values="size")
+        orig = a[[f"cnn2_seed{s}" for s in seeds]].mean(axis=1)
+        storm = a[[f"cnn2_storm_seed{s}" for s in seeds]].mean(axis=1)
+        d = (storm - orig).to_numpy()
+        rng = np.random.default_rng(0)
+        boot = d[rng.integers(0, len(d), (10000, len(d)))].mean(axis=1)
+        lo, hi = np.percentile(boot, [2.5, 97.5])
+        out[hz] = {"original": float(orig.mean()), "storm_focused": float(storm.mean()), "difference": float(d.mean()),
+                   "ci95": [float(lo), float(hi)], "storms": len(d), "storms_improved": int((d < 0).sum()),
+                   "clear_improvement": bool(d.mean() < 0 and hi < 0)}
+    return out
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--cnn2", type=int, nargs="*", default=[])
@@ -108,11 +129,18 @@ def main() -> None:
     raw = {"persistence": baselines.persistence(dst), "obrien_mcpherron": baselines.obrien_mcpherron(dst, omni)}
     for seed in args.cnn2:
         raw[f"cnn2_seed{seed}"] = cnn2_forecasts(dst, seed)
+    weight = json.loads(TUNING.read_text())["chosen_weight"] if args.cnn2 and TUNING.exists() else None
+    if weight:
+        for seed in args.cnn2:
+            raw[f"cnn2_storm_seed{seed}"] = cnn2_forecasts(dst, seed, weight)
     missing = {k: int(v["missing_input"].reindex(dst.index).fillna(True).sum()) for k, v in raw.items()}
     fc = {k: by_target(v).reindex(dst.index) for k, v in raw.items()}
     if args.cnn2:  # ensemble mean over seeds is reported alongside each seed
         cols = [fc[f"cnn2_seed{s}"] for s in args.cnn2]
         fc["cnn2_seed_mean"] = sum(cols) / len(cols)
+    if weight:
+        cols = [fc[f"cnn2_storm_seed{s}"] for s in args.cnn2]
+        fc["cnn2_storm_seed_mean"] = sum(cols) / len(cols)
 
     # common scoring set: truth present and every model has both horizons
     ok = dst.notna()
@@ -127,6 +155,10 @@ def main() -> None:
     tag = "with_cnn2" if args.cnn2 else "baselines"
     o.to_csv(RESULTS / f"overall_{tag}.csv", float_format="%.4f")
     ps.to_csv(RESULTS / f"per_storm_{tag}.csv", index=False, float_format="%.3f")
+    if weight:
+        m = {"storm_weight": weight, **main_measure(ps, args.cnn2)}
+        (RESULTS / "storm_version_result.json").write_text(json.dumps(m, indent=1) + "\n")
+        print(json.dumps(m, indent=1))
     (RESULTS / f"run_info_{tag}.json").write_text(json.dumps({
         "scored_from": str(obs.first_valid_index()), "scored_to": str(obs.last_valid_index()),
         "hours_scored": int(ok.sum()), "hours_missing_input": missing,
