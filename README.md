@@ -17,6 +17,7 @@ The MagNet winners (2021) were only tested publicly up to May 2022 (Nair et al. 
 |---|---|---|
 | Tutorial LSTM | DrivenData benchmark blog post | Validation split fixed (it overlapped the test set in the original post) |
 | 2nd place CNN ensemble | `drivendataorg/magnet-geomagnetic-field` | Ported to current TensorFlow/Keras, then retrained |
+| 2nd place CNN, storm-focused | this repo | An added experiment, not a competition model. See [Storm-focused version](#storm-focused-version) |
 | 1st place, others | same repo | Later, if time allows |
 
 **Port check.** Before scoring new data, each ported model is retrained on the original MagNet data and scored on the original test set. It must land within about 5% of its published RMSE (2nd place: 11.25 nT). If it doesn't, the port is fixed before going further. **Result: missed (5.3% above).** See [Port check result](#port-check-result).
@@ -84,6 +85,8 @@ Missing data: hours with missing truth are dropped. Hours with missing inputs us
 
 - 2026-12-13, after seeing the port check result, but before any CNN was scored on 2021 onward: the original port check stays as written and is recorded as missed. Two checks were added afterwards. See [Port check result](#port-check-result).
 
+- 2026-12-15, before any CNN was scored on 2021 onward: the storm-focused version was added as a second model. The original is still scored unchanged. See [Storm-focused version](#storm-focused-version).
+
 ## Port check result
 
 **The original check was missed.** The ported 2nd place CNN averages 11.85 nT over 5 seeds (standard deviation 0.06), which is 5.3% above the published 11.25 nT. The 5% limit was a rule of thumb, chosen without a source.
@@ -98,6 +101,23 @@ Missing data: hours with missing truth are dropped. Hours with missing inputs us
 | Does the score fit the published ones? | Between 11.25 and 12.0 nT | Consistent: 11.85 nT. This is a weak check, because the size of each group is unknown |
 
 The 1% limit is about twice the port's seed-to-seed variation (0.5%). It was set after the first original run (11.90 nT) and before the other four. The scripts are in `scripts/original_code/`.
+
+## Storm-focused version
+
+**Why:** on the MagNet test data, the 2nd place model forecasts the biggest storms (Dst at or below -200 nT) about 105 nT too weak. Only about 3% of its training hours reach -50 nT. This experiment asks whether seeing storm hours more often helps. The original model stays the main result.
+
+This plan was written before any CNN was scored on 2021 onward. The CNN forecasts for that period had been generated, but not compared with observations.
+
+1. **One change.** A storm hour is a training hour whose target Dst is at or below -50 nT. In the storm-focused version, each storm hour is 3, 10 or 30 times as likely to be drawn as any other hour. Hours are drawn at random with replacement, and the number drawn per epoch stays the same. Everything else matches the original.
+2. **Tuning uses the MagNet training data only.** Each model is scored on the months left out of its own training, pooling the 5 folds and both horizons. Each setting is trained with seeds 0 to 2, and the scores are averaged.
+3. **Choosing a setting.** A setting qualifies if its RMSE over all hours is at most 10% above the original's, and its RMSE at or below -100 nT is lower than the original's. The qualifying setting with the lowest RMSE at or below -100 nT is used. If none qualifies, that is reported and only the original is scored.
+4. **Locking.** The chosen setting is trained with seeds 0 to 4. The tuning scores and model checksums are committed before scoring.
+5. **Scoring.** Both versions are scored at the same time on 2021 onward, with the metrics above.
+   - **Main measure:** the size of the peak error for the t+1 forecast, averaged over the 5 seeds for each storm, then over all storms in the list.
+   - **Counts as a clear improvement** only if the storm-focused average is lower and a 95% bootstrap interval for the difference, resampling storms, excludes zero.
+   - The cost on quiet hours (Dst above -50 nT) is reported too. The result is published either way.
+
+The weights (3, 10, 30), the -50 nT cutoff and the 10% limit are judgment calls. The idea came from looking at errors on the MagNet test data, so that data is not used to judge this version.
 
 ## Data credits
 
@@ -117,6 +137,7 @@ Code in this repo is MIT licensed (see `LICENSE`). The data keeps its providers'
 uv run python -m geomag_storm_forecast.download      # data into data/raw/ (about 1.5 GB)
 uv run python -m geomag_storm_forecast.storms        # storm list -> results/storm_list.csv
 uv run python -m geomag_storm_forecast.port_check --seeds 0 1 2 3 4   # retrain CNN, score on MagNet private test
+uv run python -m geomag_storm_forecast.storm_version                  # tune and train the storm-focused version
 uv run python -m geomag_storm_forecast.evaluate --cnn2 0 1 2 3 4      # score 2021 onward
 uv run jupyter lab
 ```

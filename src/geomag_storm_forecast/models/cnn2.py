@@ -50,6 +50,7 @@ SHORT = [c for c in FEATS if c != "smoothed_ssn"]
 NEW_COLS = [c + s for s in ["_mean", "_std"] for c in SHORT]
 TRAIN_PERIODS = ["train_a", "train_b", "train_c"]
 EPOCHS, LR, BS, N_SLICES = 2, 0.00025, 32, 5
+STORM_DST = -50  # nT; only used when storm_weight is above 1
 
 
 # ---------------------------------------------------------------- model
@@ -79,15 +80,31 @@ def build_model() -> keras.Model:
 
 
 class DataGen(keras.utils.PyDataset):
-    """Each sample is the 1008 rows ending at an index, labelled with y at that index."""
+    """Each sample is the 1008 rows ending at an index, labelled with y at that index.
 
-    def __init__(self, x, y, batch_size, valid_inds, shuffle=True, rng=None):
+    storm_weight=1 is the original: every hour once per epoch, shuffled. Above 1 (not in the
+    original), each epoch draws the same number of samples at random with replacement, and an
+    hour whose target is at or below STORM_DST is storm_weight times as likely to be drawn.
+    """
+
+    def __init__(self, x, y, batch_size, valid_inds, shuffle=True, rng=None, storm_weight=1):
         super().__init__()
         self.x, self.y, self.batch_size = x, y, batch_size
         self.valid_inds = np.copy(valid_inds)
         self.shuffle, self.rng = shuffle, rng or np.random.default_rng(0)
+        self.pool = self.p = None
+        if storm_weight != 1:
+            self.pool = np.copy(valid_inds)
+            w = np.where(y[self.pool] <= STORM_DST, float(storm_weight), 1.0)
+            self.p = w / w.sum()
         if shuffle:
+            self._reorder()
+
+    def _reorder(self):
+        if self.pool is None:
             self.rng.shuffle(self.valid_inds)
+        else:
+            self.valid_inds = self.rng.choice(self.pool, size=len(self.pool), p=self.p)
 
     def __len__(self):
         return int(np.ceil(len(self.valid_inds) / self.batch_size))
@@ -99,7 +116,7 @@ class DataGen(keras.utils.PyDataset):
 
     def on_epoch_end(self):
         if self.shuffle:
-            self.rng.shuffle(self.valid_inds)
+            self._reorder()
 
 
 # ---------------------------------------------------------------- data
@@ -196,7 +213,7 @@ def fold_indices(solar: pd.DataFrame):
     return folds
 
 
-def train(solar: pd.DataFrame, out_dir: Path, seed: int) -> dict:
+def train(solar: pd.DataFrame, out_dir: Path, seed: int, storm_weight: float = 1) -> dict:
     """Train the 10 models (5 for t0, 5 for t+1). Returns fold scores."""
     out_dir.mkdir(parents=True, exist_ok=True)
     x = solar[NEW_COLS + ["smoothed_ssn"]].to_numpy(np.float32)
@@ -214,7 +231,7 @@ def train(solar: pd.DataFrame, out_dir: Path, seed: int) -> dict:
                           metrics=[keras.metrics.RootMeanSquaredError()])
             model.set_weights(initial_weights)
             val = DataGen(x, y, BS, test_ind, shuffle=False) if name == "t" else None
-            hist = model.fit(DataGen(x, y, BS, train_ind, rng=rng), validation_data=val,
+            hist = model.fit(DataGen(x, y, BS, train_ind, rng=rng, storm_weight=storm_weight), validation_data=val,
                              epochs=EPOCHS, verbose=2)
             model.save_weights(out_dir / f"model_{name}_{s}.weights.h5")
             if name == "t":
