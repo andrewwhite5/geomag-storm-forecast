@@ -1,0 +1,27 @@
+{
+ "storm_weight": 3,
+ "t+1": {
+  "original": 27.16143427407407,
+  "storm_focused": 25.046027967664934,
+  "difference": -2.1154063064091435,
+  "ci95": [
+   -5.030571025994015,
+   0.6564485770544891
+  ],
+  "storms": 27,
+  "storms_improved": 16,
+  "clear_improvement": false
+ },
+ "t0": {
+  "original": 29.301772814814814,
+  "storm_focused": 27.24101237544307,
+  "difference": -2.060760439371745,
+  "ci95": [
+   -5.714645479926126,
+   1.1644744613979294
+  ],
+  "storms": 27,
+  "storms_improved": 10,
+  "clear_improvement": false
+ }
+}
