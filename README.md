@@ -36,7 +36,7 @@ The MagNet winners (2021) were only tested publicly up to May 2022 (Nair et al. 
 
 | Model | Source | Notes |
 |---|---|---|
-| Tutorial LSTM | DrivenData benchmark blog post | Validation split fixed (it overlapped the test set in the original post) |
+| Tutorial LSTM | [DrivenData benchmark blog post](https://drivendata.co/blog/model-geomagnetic-field-benchmark/) | Rewritten for current TensorFlow/Keras, then retrained. No validation set. See [Tutorial LSTM](#tutorial-lstm) |
 | 2nd place CNN ensemble | `drivendataorg/magnet-geomagnetic-field` | Ported to current TensorFlow/Keras, then retrained |
 | 2nd place CNN, storm-focused | this repo | An added experiment, not a competition model. See [Storm-focused version](#storm-focused-version) |
 | 1st place, others | same repo | Later, if time allows |
@@ -108,6 +108,8 @@ Missing data: hours with missing truth are dropped. Hours with missing inputs us
 
 - 2026-12-15, before any CNN was scored on 2021 onward: the storm-focused version was added as a second model. The original is still scored unchanged. See [Storm-focused version](#storm-focused-version).
 
+- 2026-12-16, before the LSTM was trained: its validation set is dropped instead of fixed, and its port check uses the tutorial's own test hours. Reasons are in [Tutorial LSTM](#tutorial-lstm). This was after the CNN results were known, but no rule for scoring 2021 onward changed.
+
 ## Port check result
 
 **The original check was missed.** The ported 2nd place CNN averages 11.85 nT over 5 seeds (standard deviation 0.06), which is 5.3% above the published 11.25 nT. The 5% limit was a rule of thumb, chosen without a source.
@@ -122,6 +124,26 @@ Missing data: hours with missing truth are dropped. Hours with missing inputs us
 | Does the score fit the published ones? | Between 11.25 and 12.0 nT | Consistent: 11.85 nT. This is a weak check, because the size of each group is unknown |
 
 The 1% limit is about twice the port's seed-to-seed variation (0.5%). It was set after the first original run (11.90 nT) and before the other four. The scripts are in `scripts/original_code/`.
+
+## Tutorial LSTM
+
+DrivenData published this model in 2020 as a starting point for competitors. It reads the last 32 hours of hourly solar wind averages and forecasts t0 and t+1 together. This plan was written before the model was trained here.
+
+**The post's code doesn't match the run behind its scores.** The printed outputs show an earlier version, which this repo follows:
+
+| | Code shown in the post | The run that was scored (from the printed outputs) |
+|---|---|---|
+| Labels | t0 is the Dst one hour later. With the later alignment step, the model would learn to forecast an hour too far ahead | t0 is the Dst for the current hour, as the competition asks |
+| Training hours | 112,872 | 121,872 |
+| Validation hours | Separate from the test hours | Inside the test hours |
+
+**No validation set.** The tutorial only used it to draw a curve, not to stop training or choose a model, so dropping it removes the overlap without changing the trained model.
+
+**Port check.** The tutorial gives two scores, 14.24 nT on its own test hours and 16.33 nT on the competition leaderboard. The check uses 14.24, because those hours are known exactly: the last 6,000 of each training period. The average of 5 seeds must be within 5% (13.53 to 14.95 nT). The leaderboard used an unpublished subset of hours, so the score on the competition test file is reported without a pass mark. If the check is missed, the cause is looked for before scoring 2021 onward.
+
+**Scoring.** It is scored on 2021 onward with the same metrics, storms and baselines as the CNN. Like the CNN, it doesn't see recent Dst.
+
+**Kept from the original:** the scaling uses all of the public data, including the tutorial's test hours, and the settings are unchanged (512 units, dropout 0.4, 20 epochs, batches of 32 in time order).
 
 ## Storm-focused version
 
@@ -158,6 +180,7 @@ Code in this repo is MIT licensed (see `LICENSE`). The data keeps its providers'
 uv run python -m geomag_storm_forecast.download      # data into data/raw/ (about 1.5 GB)
 uv run python -m geomag_storm_forecast.storms        # storm list -> results/storm_list.csv
 uv run python -m geomag_storm_forecast.port_check --seeds 0 1 2 3 4   # retrain CNN, score on MagNet private test
+uv run python -m geomag_storm_forecast.port_check_lstm --seeds 0 1 2 3 4   # train and check the tutorial LSTM
 uv run python -m geomag_storm_forecast.storm_version                  # tune and train the storm-focused version
 uv run python -m geomag_storm_forecast.evaluate --cnn2 0 1 2 3 4      # score 2021 onward
 uv run jupyter lab
