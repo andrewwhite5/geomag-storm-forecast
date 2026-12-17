@@ -1,0 +1,34 @@
+{
+ "target_rmse": 14.24,
+ "seeds": {
+  "0": {
+   "tutorial_test_rmse": 14.090982981736992,
+   "competition_test_rmse": 16.31952342374358,
+   "competition_hours": 58677
+  },
+  "1": {
+   "tutorial_test_rmse": 14.026396797784749,
+   "competition_test_rmse": 16.23154781055793,
+   "competition_hours": 58677
+  },
+  "2": {
+   "tutorial_test_rmse": 15.089234492133581,
+   "competition_test_rmse": 16.620328397782284,
+   "competition_hours": 58677
+  },
+  "3": {
+   "tutorial_test_rmse": 14.14479554779309,
+   "competition_test_rmse": 16.412965493087444,
+   "competition_hours": 58677
+  },
+  "4": {
+   "tutorial_test_rmse": 14.269672400410567,
+   "competition_test_rmse": 16.1758268364297,
+   "competition_hours": 58677
+  }
+ },
+ "mean_rmse": 14.324216443971796,
+ "sd_rmse": 0.4368964162841859,
+ "within_5pct": true,
+ "mean_competition_rmse": 16.352038392320186
+}
