@@ -1,0 +1,24 @@
+{
+ "scored_from": "2021-01-01 02:00:00",
+ "scored_to": "2026-10-31 23:00:00",
+ "hours_scored": 51118,
+ "hours_missing_input": {
+  "persistence": 1,
+  "obrien_mcpherron": 1131,
+  "cnn2_seed0": 2107,
+  "cnn2_seed1": 2107,
+  "cnn2_seed2": 2107,
+  "cnn2_seed3": 2107,
+  "cnn2_seed4": 2107,
+  "cnn2_storm_seed0": 2107,
+  "cnn2_storm_seed1": 2107,
+  "cnn2_storm_seed2": 2107,
+  "cnn2_storm_seed3": 2107,
+  "cnn2_storm_seed4": 2107,
+  "lstm_seed0": 2107,
+  "lstm_seed1": 2107,
+  "lstm_seed2": 2107,
+  "lstm_seed3": 2107,
+  "lstm_seed4": 2107
+ }
+}
