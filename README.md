@@ -2,11 +2,11 @@
 
 How well do the NOAA MagNet competition models forecast the Dst index during the big storms of solar cycle 25 (2021 to 2026)? This repo retrains the models, scores them storm by storm, and compares them with simple baselines.
 
-**Status:** the 2nd place CNN and a storm-focused version of it are scored on 2021 to October 2026. See [Results](#results). The tutorial LSTM and the other winners are not done yet. The rules below were written before any model was scored. Any later change is logged under "Changes to these rules", with the reason.
+**Status:** the 2nd place CNN, a storm-focused version of it and the tutorial LSTM are scored on 2021 to October 2026. See [Results](#results). The other winners are not done yet. The rules below were written before any model was scored. Any later change is logged under "Changes to these rules", with the reason.
 
 ## Results
 
-Scored on 51,118 hours from 2021-01-01 to 2026-10-31, including 27 storms. CNN figures are averages over 5 seeds, in nT. RMSE pools the t0 and t+1 forecasts.
+Scored on 51,118 hours from 2021-01-01 to 2026-10-31, including 27 storms. CNN and LSTM figures are averages over 5 seeds, in nT. RMSE pools the t0 and t+1 forecasts.
 
 | Model | RMSE, all hours | RMSE, Dst > -50 | RMSE, Dst <= -50 | RMSE, Dst <= -100 | Average size of peak error (t+1) |
 |---|---|---|---|---|---|
@@ -14,16 +14,19 @@ Scored on 51,118 hours from 2021-01-01 to 2026-10-31, including 27 storms. CNN f
 | O'Brien-McPherron | 5.8 | 5.1 | 14.5 | 27.8 | 10.7 |
 | 2nd place CNN, original | 13.3 | 12.4 | 27.1 | 44.3 | 27.2 |
 | 2nd place CNN, storm-focused (3x) | 13.6 | 12.8 | 26.3 | 40.1 | 25.0 |
+| Tutorial LSTM | 14.8 | 11.6 | 46.6 | 79.3 | 70.1 |
 
-**Both baselines beat both CNNs, but they use information the CNNs don't have.** The baselines start each forecast from the latest observed Dst. The CNNs see only solar wind, satellite position and sunspot number, as the competition required. So this shows that the CNNs are less accurate than simple methods that can use recent Dst. It doesn't show that they use the solar wind less well.
+**Both baselines beat all the trained models, but they use information the models don't have.** The baselines start each forecast from the latest observed Dst, which the competition didn't provide to the models. So this shows that the models are less accurate than simple methods that can use recent Dst. It doesn't show that they use the solar wind less well.
 
 **The storm-focused version is not a clear improvement under the rule set in advance.** Its average peak error is 2.1 nT smaller, but the 95% interval for the difference runs from 5.0 smaller to 0.7 larger, which includes zero. It came closer to the peak in 16 of 27 storms. Its RMSE is lower at or below -100 nT and slightly higher on quiet hours.
+
+**The tutorial LSTM misses most of the strength of big storms.** Its overall RMSE is only about 1.5 nT above the CNN's, and it does slightly better on quiet hours. At or below -100 nT, its RMSE is 79 nT against the CNN's 44. For May 2024, its deepest t+1 forecast is about 201 nT short. It has the same weakness on the competition's own test data (93 nT RMSE at or below -100 nT), so this doesn't come from using OMNI inputs. That last check was added after seeing the result.
 
 **The biggest storms are mostly forecast too weak.** For May 2024 (-406 nT), the original's deepest t+1 forecast is about 55 nT short and the storm-focused version's is about 47 nT short.
 
 Note: persistence repeats the observed values two hours late at t+1, so it always reaches the observed minimum. Its peak error is zero by construction and says nothing about skill. Its timing error and RMSE are the fair measures.
 
-In 2,107 of the hours, the CNNs had some missing input and used their own gap handling. Full tables: `results/overall_with_cnn2.csv`, `results/per_storm_with_cnn2.csv` and `results/storm_version_result.json`. Tuning scores: `results/storm_version_tuning.json`.
+In 2,107 of the hours, the trained models had some missing input and used their own gap handling. Full tables: `results/overall_all_models.csv`, `results/per_storm_all_models.csv` and `results/storm_version_result.json`. Tuning scores: `results/storm_version_tuning.json`.
 
 ## Question
 
@@ -140,6 +143,8 @@ DrivenData published this model in 2020 as a starting point for competitors. It 
 **No validation set.** The tutorial only used it to draw a curve, not to stop training or choose a model, so dropping it removes the overlap without changing the trained model.
 
 **Port check.** The tutorial gives two scores, 14.24 nT on its own test hours and 16.33 nT on the competition leaderboard. The check uses 14.24, because those hours are known exactly: the last 6,000 of each training period. The average of 5 seeds must be within 5% (13.53 to 14.95 nT). The leaderboard used an unpublished subset of hours, so the score on the competition test file is reported without a pass mark. If the check is missed, the cause is looked for before scoring 2021 onward.
+
+**Port check result: passed.** The average of 5 seeds is 14.32 nT, 0.6% above the published 14.24. Single seeds range from 14.03 to 15.09. On the competition test file it averages 16.35 nT, next to 16.33 on the leaderboard. See `results/port_check_lstm.json`.
 
 **Scoring.** It is scored on 2021 onward with the same metrics, storms and baselines as the CNN. Like the CNN, it doesn't see recent Dst.
 
