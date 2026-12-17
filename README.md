@@ -2,7 +2,7 @@
 
 How well do the NOAA MagNet competition models forecast the Dst index during the big storms of solar cycle 25 (2021 to 2026)? This repo retrains the models, scores them storm by storm, and compares them with simple baselines.
 
-**Status:** the 2nd place CNN, a storm-focused version of it and the tutorial LSTM are scored on 2021 to October 2026. See [Results](#results). The other winners are not done yet. The rules below were written before any model was scored. Any later change is logged under "Changes to these rules", with the reason.
+**Status:** the 2nd place CNN, a storm-focused version of it and the tutorial LSTM are scored on 2021 to October 2026. See [Results](#results). The 1st place model is being added (see [its plan](#1st-place-model)). The 3rd and 4th place models are not done. The rules below were written before any model was scored. Any later change is logged under "Changes to these rules", with the reason.
 
 ## Results
 
@@ -42,7 +42,8 @@ The MagNet winners (2021) were only tested publicly up to May 2022 (Nair et al. 
 | Tutorial LSTM | [DrivenData benchmark blog post](https://drivendata.co/blog/model-geomagnetic-field-benchmark/) | Rewritten for current TensorFlow/Keras, then retrained. No validation set. See [Tutorial LSTM](#tutorial-lstm) |
 | 2nd place CNN ensemble | `drivendataorg/magnet-geomagnetic-field` | Ported to current TensorFlow/Keras, then retrained |
 | 2nd place CNN, storm-focused | this repo | An added experiment, not a competition model. See [Storm-focused version](#storm-focused-version) |
-| 1st place, others | same repo | Later, if time allows |
+| 1st place LSTM-GRU | `drivendataorg/magnet-geomagnetic-field` | Rewritten for current TensorFlow/Keras. Not trained yet. See [1st place model](#1st-place-model) |
+| 3rd and 4th place | same repo | Later, if time allows |
 
 **Port check.** Before scoring new data, each ported model is retrained on the original MagNet data and scored on the original test set. It must land within about 5% of its published RMSE (2nd place: 11.25 nT). If it doesn't, the port is fixed before going further. **Result: missed (5.3% above).** See [Port check result](#port-check-result).
 
@@ -113,6 +114,8 @@ Missing data: hours with missing truth are dropped. Hours with missing inputs us
 
 - 2026-12-16, before the LSTM was trained: its validation set is dropped instead of fixed, and its port check uses the tutorial's own test hours. Reasons are in [Tutorial LSTM](#tutorial-lstm). This was after the CNN results were known, but no rule for scoring 2021 onward changed.
 
+- 2026-12-16, before the 1st place model was trained: its plan was added. This was after the CNN and LSTM results were known, but no rule for scoring 2021 onward changed. See [1st place model](#1st-place-model).
+
 ## Port check result
 
 **The original check was missed.** The ported 2nd place CNN averages 11.85 nT over 5 seeds (standard deviation 0.06), which is 5.3% above the published 11.25 nT. The 5% limit was a rule of thumb, chosen without a source.
@@ -150,6 +153,32 @@ DrivenData published this model in 2020 as a starting point for competitors. It 
 
 **Kept from the original:** the scaling uses all of the public data, including the tutorial's test hours, and the settings are unchanged (512 units, dropout 0.4, 20 epochs, batches of 32 in time order).
 
+## 1st place model
+
+The winning model, by Ammar Ali, reads the last 128 hours of hourly solar wind averages and forecasts t0 and t+1 together. It is a two-way LSTM followed by a two-way GRU, with about 43 million weights. This plan was written before the model was trained here.
+
+**Trained as the winner trained it.** DrivenData's reviewer left two notes in the winner's code. Both parts are kept as they were, because they produced the winning score:
+
+- **Labels.** The reviewer says the labels are one hour behind. In this repo's reading they are correct, because the later alignment step already moves them forward by one hour. Comparing a training window with its target confirms it: the first target is the hour right after the window, as the competition asks.
+- **Validation hours.** The validation set (the first 10,000 hours of each training period) contains the winner's own test hours (the first 6,000). It is used to lower the learning rate and to pick the best of the 30 passes. So the winner's own test score (12.22 nT) is flattering and isn't used as the target here. The competition test file is separate.
+
+**Differences from the original**
+
+- The winner first built a larger dummy model, only to change the random starting weights. That step is skipped, because the 5 seeds already vary them.
+- The values that fill data gaps are copied from the winner's saved files. Recomputing them gives different values for 14 of 29 columns, because they depend on rounding that varies between software versions.
+
+**Checked before training.** The scaling matches the winner's saved files to 14 digits. The number of weights, the batch counts (854, 231 and 135) and the learning rate steps also match the winner's log.
+
+**Port check.** The average of 5 seeds on the competition test file must be within 5% of the published 11.13 nT (10.57 to 11.69 nT).
+
+- The first seed is looked at before the other four are trained. If it is outside that range, errors are looked for first. The pass or fail is still judged on the average of all 5.
+- Two things could push the average above 11.13. It was the winner's best submission, and the test file appears to include the public leaderboard's hours too, where this model scored 11.44 nT (see [Port check result](#port-check-result)).
+- If the check is missed, that is reported, and the cause is looked for before scoring 2021 onward.
+
+**Scoring.** It is scored on 2021 onward with the same metrics, storms and baselines as the other models. Like them, it doesn't see recent Dst. The result is published either way.
+
+**Where it runs.** One run would take about 29 hours on the PC used for the other models, so all 5 seeds are trained on a Google Colab GPU with `notebooks/train_1st_place_colab.ipynb`.
+
 ## Storm-focused version
 
 **Why:** on the MagNet test data, the 2nd place model forecasts the biggest storms (Dst at or below -200 nT) about 105 nT too weak. Only about 3% of its training hours reach -50 nT. This experiment asks whether seeing storm hours more often helps. The original model stays the main result.
@@ -173,7 +202,7 @@ The weights (3, 10, 30), the -50 nT cutoff and the 10% limit are judgment calls.
   - Reference: World Data Center for Geomagnetism, Kyoto, M. Nose, T. Iyemori, M. Sugiura, T. Kamei, A. Matsuoka, S. Imajo, and T. Kotani (2015), Geomagnetic Dst index, doi:10.17593/14515-74000.
 - OMNI: NASA GSFC SPDF, OMNIWeb.
 - Sunspot number: WDC-SILSO, Royal Observatory of Belgium, Brussels.
-- MagNet data and models: NOAA NCEI, CIRES and DrivenData. Nair et al. 2023, Space Weather, doi:10.1029/2023SW003514. Data: doi:10.5281/zenodo.8197443 (CC BY 4.0). Code: doi:10.5281/zenodo.8329880 (MIT); the 2nd place model is by Belinda Trotta.
+- MagNet data and models: NOAA NCEI, CIRES and DrivenData. Nair et al. 2023, Space Weather, doi:10.1029/2023SW003514. Data: doi:10.5281/zenodo.8197443 (CC BY 4.0). Code: doi:10.5281/zenodo.8329880 (MIT); the 1st place model is by Ammar Ali and the 2nd place model is by Belinda Trotta.
 
 ## License
 
@@ -186,6 +215,7 @@ uv run python -m geomag_storm_forecast.download      # data into data/raw/ (abou
 uv run python -m geomag_storm_forecast.storms        # storm list -> results/storm_list.csv
 uv run python -m geomag_storm_forecast.port_check --seeds 0 1 2 3 4   # retrain CNN, score on MagNet private test
 uv run python -m geomag_storm_forecast.port_check_lstm --seeds 0 1 2 3 4   # train and check the tutorial LSTM
+uv run python -m geomag_storm_forecast.port_check_bilstm --seeds 0 1 2 3 4   # train and check the 1st place model (slow without a GPU)
 uv run python -m geomag_storm_forecast.storm_version                  # tune and train the storm-focused version
 uv run python -m geomag_storm_forecast.evaluate --cnn2 0 1 2 3 4 --lstm 0 1 2 3 4   # score 2021 onward
 uv run jupyter lab
