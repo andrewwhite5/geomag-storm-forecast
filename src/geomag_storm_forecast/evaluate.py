@@ -4,7 +4,7 @@ Run with:
   uv run python -m geomag_storm_forecast.evaluate                      # baselines only
   uv run python -m geomag_storm_forecast.evaluate --cnn2 0 1 2 3 4     # plus CNN seeds, for the
       original and (if tuning chose one) the storm-focused version, scored together
-  uv run python -m geomag_storm_forecast.evaluate --cnn2 0 1 2 3 4 --lstm 0 1 2 3 4    # all models
+  uv run python -m geomag_storm_forecast.evaluate --cnn2 0 1 2 3 4 --lstm 0 1 2 3 4 --bilstm 0 1 2 3 4    # all models
 
 Forecasts are lined up by target hour: for target hour T, the "t0" forecast was issued
 at T and the "t+1" forecast at T-1. RMSE pools both horizons, as MagNet did.
@@ -82,6 +82,40 @@ def lstm_forecasts(dst: pd.Series, seed: int) -> pd.DataFrame:
     return out
 
 
+def bilstm_forecasts(dst: pd.Series, seed: int) -> pd.DataFrame:
+    """1st place model driven by OMNI 1-minute data. Cached per seed.
+
+    OMNI has no field angles, so they are computed from the field components. On the MagNet
+    data this reproduces its own angle columns to about 0.1 degrees.
+    """
+    folder = ROOT / "models" / "bilstm"
+    cache = folder / f"seed{seed}" / "omni_forecasts.csv"
+    if cache.exists():
+        return pd.read_csv(cache, index_col=0, parse_dates=True)
+    from geomag_storm_forecast.models import bilstm
+
+    sw = data.omni_minute()
+    t0 = sw.index[0]
+    sw["bx_gse"] = sw["bx_gsm"]  # the x axis is the same in both systems
+    for c in ("gse", "gsm"):
+        x, y, z = (sw[f"b{a}_{c}"].astype(float) for a in "xyz")
+        sw[f"phi_{c}"] = np.degrees(np.arctan2(y, x)) % 360
+        sw[f"theta_{c}"] = np.degrees(np.arctan2(z, np.hypot(x, y)))
+    ok = sw[["bt", "speed"]].notna().all(axis=1).astype(float).rolling(60).max().shift(1)
+    sw = sw.reset_index(drop=True)
+    sw["timedelta"] = pd.timedelta_range(pd.Timedelta(0), periods=len(sw), freq="1min")
+    sw["period"] = "omni"
+    ss = data.smoothed_sunspots()
+    ss = pd.DataFrame({"timedelta": ss.index - t0, "smoothed_ssn": ss.to_numpy()})
+    times = pd.Series(dst.index[dst.index >= t0 + pd.Timedelta("7D")] - t0)
+    x = bilstm.windows(bilstm.hourly(sw).loc["omni"], ss, times, pd.read_csv(folder / "prep.csv", index_col=0))
+    p = bilstm.predict(bilstm.load(folder / f"seed{seed}"), x)
+    out = pd.DataFrame({"t0": p[:, 0], "t1": p[:, 1]}, index=pd.DatetimeIndex(t0 + times, name="time"))
+    out["missing_input"] = ~(ok.reindex(out.index) > 0)
+    out.to_csv(cache)
+    return out
+
+
 def by_target(f: pd.DataFrame) -> pd.DataFrame:
     """Re-index forecasts by target hour: f0(T) = t0 issued at T, f1(T) = t1 issued at T-1."""
     return pd.DataFrame({"f0": f["t0"], "f1": f["t1"].shift(1, freq="h")}).sort_index()
@@ -128,19 +162,20 @@ def per_storm(obs: pd.Series, fc: dict[str, pd.DataFrame], storms: pd.DataFrame)
     return pd.DataFrame(rows)
 
 
-def main_measure(ps: pd.DataFrame, seeds: list[int]) -> dict:
-    """README main measure: |peak error| per storm averaged over seeds, storm version minus
-    original, with a 95% bootstrap interval that resamples storms. Both horizons; t+1 is the main one."""
+def main_measure(ps: pd.DataFrame, seeds: list[int], new: str = "cnn2_storm", base: str = "cnn2",
+                 names: tuple[str, str] = ("original", "storm_focused")) -> dict:
+    """README main measure: |peak error| per storm averaged over seeds, new model minus
+    base model, with a 95% bootstrap interval that resamples storms. Both horizons; t+1 is the main one."""
     out = {}
     for hz, g in ps.groupby("horizon"):
         a = g.assign(size=g["peak_error"].abs()).pivot(index="storm_id", columns="model", values="size")
-        orig = a[[f"cnn2_seed{s}" for s in seeds]].mean(axis=1)
-        storm = a[[f"cnn2_storm_seed{s}" for s in seeds]].mean(axis=1)
+        orig = a[[f"{base}_seed{s}" for s in seeds]].mean(axis=1)
+        storm = a[[f"{new}_seed{s}" for s in seeds]].mean(axis=1)
         d = (storm - orig).to_numpy()
         rng = np.random.default_rng(0)
         boot = d[rng.integers(0, len(d), (10000, len(d)))].mean(axis=1)
         lo, hi = np.percentile(boot, [2.5, 97.5])
-        out[hz] = {"original": float(orig.mean()), "storm_focused": float(storm.mean()), "difference": float(d.mean()),
+        out[hz] = {names[0]: float(orig.mean()), names[1]: float(storm.mean()), "difference": float(d.mean()),
                    "ci95": [float(lo), float(hi)], "storms": len(d), "storms_improved": int((d < 0).sum()),
                    "clear_improvement": bool(d.mean() < 0 and hi < 0)}
     return out
@@ -150,6 +185,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--cnn2", type=int, nargs="*", default=[])
     ap.add_argument("--lstm", type=int, nargs="*", default=[])
+    ap.add_argument("--bilstm", type=int, nargs="*", default=[])
     args = ap.parse_args()
 
     dst = data.kyoto_dst()
@@ -163,6 +199,8 @@ def main() -> None:
             raw[f"cnn2_storm_seed{seed}"] = cnn2_forecasts(dst, seed, weight)
     for seed in args.lstm:
         raw[f"lstm_seed{seed}"] = lstm_forecasts(dst, seed)
+    for seed in args.bilstm:
+        raw[f"bilstm_seed{seed}"] = bilstm_forecasts(dst, seed)
     missing = {k: int(v["missing_input"].reindex(dst.index).fillna(True).sum()) for k, v in raw.items()}
     fc = {k: by_target(v).reindex(dst.index) for k, v in raw.items()}
     if args.cnn2:  # ensemble mean over seeds is reported alongside each seed
@@ -171,6 +209,9 @@ def main() -> None:
     if args.lstm:
         cols = [fc[f"lstm_seed{s}"] for s in args.lstm]
         fc["lstm_seed_mean"] = sum(cols) / len(cols)
+    if args.bilstm:
+        cols = [fc[f"bilstm_seed{s}"] for s in args.bilstm]
+        fc["bilstm_seed_mean"] = sum(cols) / len(cols)
     if weight:
         cols = [fc[f"cnn2_storm_seed{s}"] for s in args.cnn2]
         fc["cnn2_storm_seed_mean"] = sum(cols) / len(cols)
@@ -185,12 +226,16 @@ def main() -> None:
     storms = pd.read_csv(RESULTS / "storm_list.csv", parse_dates=["min_time", "window_start", "window_end"])
     o = overall(obs.dropna(), {k: v.loc[ok] for k, v in fc.items()})
     ps = per_storm(obs, fc, storms)
-    tag = "all_models" if args.lstm else "with_cnn2" if args.cnn2 else "baselines"
+    tag = "all_models" if args.lstm or args.bilstm else "with_cnn2" if args.cnn2 else "baselines"
     o.to_csv(RESULTS / f"overall_{tag}.csv", float_format="%.4f")
     ps.to_csv(RESULTS / f"per_storm_{tag}.csv", index=False, float_format="%.3f")
     if weight:
         m = {"storm_weight": weight, **main_measure(ps, args.cnn2)}
         (RESULTS / "storm_version_result.json").write_text(json.dumps(m, indent=1) + "\n")
+        print(json.dumps(m, indent=1))
+    if args.bilstm and args.bilstm == args.cnn2:
+        m = main_measure(ps, args.cnn2, "bilstm", "cnn2", ("second_place", "first_place"))
+        (RESULTS / "first_vs_second_place.json").write_text(json.dumps(m, indent=1) + "\n")
         print(json.dumps(m, indent=1))
     (RESULTS / f"run_info_{tag}.json").write_text(json.dumps({
         "scored_from": str(obs.first_valid_index()), "scored_to": str(obs.last_valid_index()),

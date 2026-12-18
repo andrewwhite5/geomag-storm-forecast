@@ -2,7 +2,7 @@
 
 How well do the NOAA MagNet competition models forecast the Dst index during the big storms of solar cycle 25 (2021 to 2026)? This repo retrains the models, scores them storm by storm, and compares them with simple baselines.
 
-**Status:** the 2nd place CNN, a storm-focused version of it and the tutorial LSTM are scored on 2021 to October 2026. See [Results](#results). The 1st place model is being added (see [its plan](#1st-place-model)). The 3rd and 4th place models are not done. The rules below were written before any model was scored. Any later change is logged under "Changes to these rules", with the reason.
+**Status:** the 2nd place CNN, a storm-focused version of it and the tutorial LSTM are scored on 2021 to October 2026. See [Results](#results). The 1st place model is trained but not scored yet (see [1st place model](#1st-place-model)). The 3rd and 4th place models are not done. The rules below were written before any model was scored. Any later change is logged under "Changes to these rules", with the reason.
 
 ## Results
 
@@ -42,7 +42,7 @@ The MagNet winners (2021) were only tested publicly up to May 2022 (Nair et al. 
 | Tutorial LSTM | [DrivenData benchmark blog post](https://drivendata.co/blog/model-geomagnetic-field-benchmark/) | Rewritten for current TensorFlow/Keras, then retrained. No validation set. See [Tutorial LSTM](#tutorial-lstm) |
 | 2nd place CNN ensemble | `drivendataorg/magnet-geomagnetic-field` | Ported to current TensorFlow/Keras, then retrained |
 | 2nd place CNN, storm-focused | this repo | An added experiment, not a competition model. See [Storm-focused version](#storm-focused-version) |
-| 1st place LSTM-GRU | `drivendataorg/magnet-geomagnetic-field` | Rewritten for current TensorFlow/Keras. Not trained yet. See [1st place model](#1st-place-model) |
+| 1st place LSTM-GRU | `drivendataorg/magnet-geomagnetic-field` | Rewritten for current TensorFlow/Keras, then retrained. See [1st place model](#1st-place-model) |
 | 3rd and 4th place | same repo | Later, if time allows |
 
 **Port check.** Before scoring new data, each ported model is retrained on the original MagNet data and scored on the original test set. It must land within about 5% of its published RMSE (2nd place: 11.25 nT). If it doesn't, the port is fixed before going further. **Result: missed (5.3% above).** See [Port check result](#port-check-result).
@@ -175,7 +175,13 @@ The winning model, by Ammar Ali, reads the last 128 hours of hourly solar wind a
 - Two things could push the average above 11.13. It was the winner's best submission, and the test file appears to include the public leaderboard's hours too, where this model scored 11.44 nT (see [Port check result](#port-check-result)).
 - If the check is missed, that is reported, and the cause is looked for before scoring 2021 onward.
 
+**Port check result: passed, narrowly.** The average of 5 seeds is 11.67 nT, 4.9% above the published 11.13, against a limit of 5%. Single seeds score 11.43, 11.41, 11.88, 11.42 and 12.21. The spread between seeds (standard deviation 0.36 nT) is about six times that of the 2nd place model, and two of the five seeds would have missed the limit on their own. See `results/port_check_bilstm.json`.
+
 **Scoring.** It is scored on 2021 onward with the same metrics, storms and baselines as the other models. Like them, it doesn't see recent Dst. The result is published either way.
+
+**Compared with 2nd place.** Added on 2026-12-18, after the port check and before this model was scored on 2021 onward. The question is whether the winner also forecasts big storms better than the original 2nd place model. The measure is the one used for the storm-focused version: the size of the t+1 peak error, averaged over the 5 seeds for each storm, then over all storms in the list. The two count as clearly different only if a 95% bootstrap interval for the difference, resampling storms, excludes zero.
+
+**Field angles.** The model also reads the direction of the magnetic field as angles, which OMNI's 1-minute files don't include. They are computed from the field components. On the MagNet data, that matches its own angle columns to about 0.1 degrees.
 
 **Where it runs.** One run would take about 29 hours on the PC used for the other models, so all 5 seeds are trained on a Google Colab GPU with `notebooks/train_1st_place_colab.ipynb`.
 
@@ -217,7 +223,7 @@ uv run python -m geomag_storm_forecast.port_check --seeds 0 1 2 3 4   # retrain 
 uv run python -m geomag_storm_forecast.port_check_lstm --seeds 0 1 2 3 4   # train and check the tutorial LSTM
 uv run python -m geomag_storm_forecast.port_check_bilstm --seeds 0 1 2 3 4   # train and check the 1st place model (slow without a GPU)
 uv run python -m geomag_storm_forecast.storm_version                  # tune and train the storm-focused version
-uv run python -m geomag_storm_forecast.evaluate --cnn2 0 1 2 3 4 --lstm 0 1 2 3 4   # score 2021 onward
+uv run python -m geomag_storm_forecast.evaluate --cnn2 0 1 2 3 4 --lstm 0 1 2 3 4 --bilstm 0 1 2 3 4   # score 2021 onward
 uv run jupyter lab
 ```
 
