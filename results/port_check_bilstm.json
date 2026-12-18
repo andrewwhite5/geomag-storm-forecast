@@ -1,0 +1,73 @@
+{
+ "target_rmse": 11.131,
+ "seeds": {
+  "0": {
+   "competition_test_rmse": 11.42689084687023,
+   "competition_hours": 58677,
+   "own_test_rmse": 12.326346265453497,
+   "best_val_loss": 151.371826171875,
+   "best_epoch": 21,
+   "finished_on": {
+    "device": "Tesla T4",
+    "tensorflow": "2.21.0",
+    "keras": "3.15.1",
+    "python": "3.13.18"
+   }
+  },
+  "1": {
+   "competition_test_rmse": 11.413362849227205,
+   "competition_hours": 58677,
+   "own_test_rmse": 12.210340801359786,
+   "best_val_loss": 149.0970916748047,
+   "best_epoch": 25,
+   "finished_on": {
+    "device": "Tesla T4",
+    "tensorflow": "2.21.0",
+    "keras": "3.15.1",
+    "python": "3.13.18"
+   }
+  },
+  "2": {
+   "competition_test_rmse": 11.884954155184223,
+   "competition_hours": 58677,
+   "own_test_rmse": 12.504593272284927,
+   "best_val_loss": 153.33035278320312,
+   "best_epoch": 25,
+   "finished_on": {
+    "device": "Tesla T4",
+    "tensorflow": "2.21.0",
+    "keras": "3.15.1",
+    "python": "3.13.18"
+   }
+  },
+  "3": {
+   "competition_test_rmse": 11.419884625776897,
+   "competition_hours": 58677,
+   "own_test_rmse": 12.297933414186533,
+   "best_val_loss": 151.80926513671875,
+   "best_epoch": 21,
+   "finished_on": {
+    "device": "Tesla T4",
+    "tensorflow": "2.21.0",
+    "keras": "3.15.1",
+    "python": "3.13.18"
+   }
+  },
+  "4": {
+   "competition_test_rmse": 12.211247507425888,
+   "competition_hours": 58677,
+   "own_test_rmse": 12.715014159764346,
+   "best_val_loss": 156.385986328125,
+   "best_epoch": 29,
+   "finished_on": {
+    "device": "Tesla T4",
+    "tensorflow": "2.21.0",
+    "keras": "3.15.1",
+    "python": "3.13.18"
+   }
+  }
+ },
+ "mean_rmse": 11.671267996896889,
+ "sd_rmse": 0.362859649851035,
+ "within_5pct": true
+}
