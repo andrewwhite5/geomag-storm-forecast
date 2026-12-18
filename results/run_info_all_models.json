@@ -19,6 +19,11 @@
   "lstm_seed1": 2107,
   "lstm_seed2": 2107,
   "lstm_seed3": 2107,
-  "lstm_seed4": 2107
+  "lstm_seed4": 2107,
+  "bilstm_seed0": 2107,
+  "bilstm_seed1": 2107,
+  "bilstm_seed2": 2107,
+  "bilstm_seed3": 2107,
+  "bilstm_seed4": 2107
  }
 }

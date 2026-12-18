@@ -1,0 +1,26 @@
+{
+ "t+1": {
+  "second_place": 27.16143427407407,
+  "first_place": 36.90470123291015,
+  "difference": 9.743266958836083,
+  "ci95": [
+   1.1149977522279182,
+   19.241631126923284
+  ],
+  "storms": 27,
+  "storms_improved": 9,
+  "clear_improvement": false
+ },
+ "t0": {
+  "second_place": 29.301772814814814,
+  "first_place": 38.87138861197013,
+  "difference": 9.569615797155311,
+  "ci95": [
+   1.9335531676244666,
+   17.791023051713687
+  ],
+  "storms": 27,
+  "storms_improved": 8,
+  "clear_improvement": false
+ }
+}

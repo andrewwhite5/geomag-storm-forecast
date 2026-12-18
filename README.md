@@ -2,31 +2,36 @@
 
 How well do the NOAA MagNet competition models forecast the Dst index during the big storms of solar cycle 25 (2021 to 2026)? This repo retrains the models, scores them storm by storm, and compares them with simple baselines.
 
-**Status:** the 2nd place CNN, a storm-focused version of it and the tutorial LSTM are scored on 2021 to October 2026. See [Results](#results). The 1st place model is trained but not scored yet (see [1st place model](#1st-place-model)). The 3rd and 4th place models are not done. The rules below were written before any model was scored. Any later change is logged under "Changes to these rules", with the reason.
+**Status:** the 1st place model, the 2nd place CNN, a storm-focused version of it and the tutorial LSTM are scored on 2021 to October 2026. See [Results](#results). The 3rd and 4th place models are not done. The rules below were written before any model was scored. Any later change is logged under "Changes to these rules", with the reason.
 
 ## Results
 
-Scored on 51,118 hours from 2021-01-01 to 2026-10-31, including 27 storms. CNN and LSTM figures are averages over 5 seeds, in nT. RMSE pools the t0 and t+1 forecasts.
+Scored on 51,118 hours from 2021-01-01 to 2026-10-31, including 27 storms. Figures for the trained models are averages over 5 seeds, in nT. RMSE pools the t0 and t+1 forecasts.
 
 | Model | RMSE, all hours | RMSE, Dst > -50 | RMSE, Dst <= -50 | RMSE, Dst <= -100 | Average size of peak error (t+1) |
 |---|---|---|---|---|---|
 | Persistence | 6.4 | 5.4 | 17.8 | 33.4 | 0 (see note) |
 | O'Brien-McPherron | 5.8 | 5.1 | 14.5 | 27.8 | 10.7 |
+| 1st place LSTM-GRU | 12.6 | 11.1 | 30.8 | 58.4 | 36.9 |
 | 2nd place CNN, original | 13.3 | 12.4 | 27.1 | 44.3 | 27.2 |
 | 2nd place CNN, storm-focused (3x) | 13.6 | 12.8 | 26.3 | 40.1 | 25.0 |
 | Tutorial LSTM | 14.8 | 11.6 | 46.6 | 79.3 | 70.1 |
 
 **Both baselines beat all the trained models, but they use information the models don't have.** The baselines start each forecast from the latest observed Dst, which the competition didn't provide to the models. So this shows that the models are less accurate than simple methods that can use recent Dst. It doesn't show that they use the solar wind less well.
 
+**The competition winner does worse than 2nd place in big storms.** Over all hours, the 1st place model has the lowest RMSE of the trained models (12.6 nT against 13.3 for 2nd place). But its average peak error is 9.7 nT larger, and the 95% interval for that difference (1.1 to 19.2) excludes zero, so this counts as a clear difference under the rule set in advance. It came closer to the peak than 2nd place in 9 of 27 storms.
+
+**That is the reverse of the competition data.** On the competition test file, the winner is slightly better than 2nd place at or below -100 nT (52 against 58 nT RMSE). On 2021 onward it is worse (58 against 44). This check was added after seeing the result. It doesn't show why: the winner may carry over less well to new storms, or it may be more sensitive to OMNI's cleaned inputs.
+
 **The storm-focused version is not a clear improvement under the rule set in advance.** Its average peak error is 2.1 nT smaller, but the 95% interval for the difference runs from 5.0 smaller to 0.7 larger, which includes zero. It came closer to the peak in 16 of 27 storms. Its RMSE is lower at or below -100 nT and slightly higher on quiet hours.
 
 **The tutorial LSTM misses most of the strength of big storms.** Its overall RMSE is only about 1.5 nT above the CNN's, and it does slightly better on quiet hours. At or below -100 nT, its RMSE is 79 nT against the CNN's 44. For May 2024, its deepest t+1 forecast is about 201 nT short. It has the same weakness on the competition's own test data (93 nT RMSE at or below -100 nT), so this doesn't come from using OMNI inputs. That last check was added after seeing the result.
 
-**The biggest storms are mostly forecast too weak.** For May 2024 (-406 nT), the original's deepest t+1 forecast is about 55 nT short and the storm-focused version's is about 47 nT short.
+**The biggest storms are mostly forecast too weak.** For May 2024 (-406 nT), the 1st place model's deepest t+1 forecast is about 125 nT short, the original 2nd place model's about 55 and the storm-focused version's about 47.
 
 Note: persistence repeats the observed values two hours late at t+1, so it always reaches the observed minimum. Its peak error is zero by construction and says nothing about skill. Its timing error and RMSE are the fair measures.
 
-In 2,107 of the hours, the trained models had some missing input and used their own gap handling. Full tables: `results/overall_all_models.csv`, `results/per_storm_all_models.csv` and `results/storm_version_result.json`. Tuning scores: `results/storm_version_tuning.json`.
+In 2,107 of the hours, the trained models had some missing input and used their own gap handling. Full tables: `results/overall_all_models.csv`, `results/per_storm_all_models.csv`, `results/first_vs_second_place.json` and `results/storm_version_result.json`. Tuning scores: `results/storm_version_tuning.json`.
 
 ## Question
 
