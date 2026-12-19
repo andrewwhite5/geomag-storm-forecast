@@ -67,6 +67,15 @@ def main() -> None:
             r["missing_input_hours"] = int(fc[name, undo, 0]["missing_input"].reindex(hours).sum())
             out.setdefault(name, {})["shift_undone" if undo else "as_published"] = r
             print(name, "undone" if undo else "as published", json.dumps(r), flush=True)
+    # the pre-set 1st vs 2nd place measure, with and without the shift (added after the first run)
+    out["first_vs_second_place"] = {}
+    for undo in (False, True):
+        named = {f"{m}_seed{s}": by_target[n, undo, s] for n, m in (("first_place", "bilstm"), ("second_place", "cnn2"))
+                 for s in range(5)}
+        r = evaluate.main_measure(evaluate.per_storm(dst, named, storms), list(range(5)), new="bilstm", base="cnn2",
+                                  names=("second_place", "first_place"))
+        out["first_vs_second_place"]["shift_undone" if undo else "as_published"] = r
+        print("1st vs 2nd", "undone" if undo else "as published", json.dumps(r["t+1"]), flush=True)
     (evaluate.RESULTS / "lag_test.json").write_text(json.dumps(out, indent=1) + "\n")
 
 
