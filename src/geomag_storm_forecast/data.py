@@ -57,15 +57,20 @@ def omni_hourly() -> pd.DataFrame:
     return d
 
 
-def omni_minute(years=None) -> pd.DataFrame:
+def omni_minute(years=None, undo_shift: bool = False) -> pd.DataFrame:
     """OMNI HRO 1-minute data with MagNet's column names.
 
     MagNet's bt is the field magnitude, and its bx_gsm equals bx_gse. Temperature in K.
+    OMNI stamps each value with the time it reaches Earth's bow shock. undo_shift=True subtracts
+    OMNI's own per-minute time shift, giving the time the satellite measured it (used by lag_test).
     """
     cols = {0: "year", 1: "doy", 2: "hour", 3: "minute", 13: "bt", 14: "bx_gsm", 15: "by_gse", 16: "bz_gse", 17: "by_gsm",
             18: "bz_gsm", 21: "speed", 25: "density", 26: "temperature"}
     fills = {"bt": 9999.99, "bx_gsm": 9999.99, "by_gse": 9999.99, "bz_gse": 9999.99, "by_gsm": 9999.99, "bz_gsm": 9999.99,
              "speed": 99999.9, "density": 999.99, "temperature": 9999999.0}
+    if undo_shift:
+        cols[9] = "shift_s"
+        fills["shift_s"] = 999999
     parts = []
     for f in sorted((RAW / "omni").glob("omni_min*.asc")):
         if years and int(f.stem[-4:]) not in years:
@@ -77,6 +82,18 @@ def omni_minute(years=None) -> pd.DataFrame:
     d = d.drop(columns=["year", "doy", "hour", "minute"])
     for c, fill in fills.items():
         d.loc[d[c] >= fill, c] = np.nan
+    if undo_shift:
+        grid = d.index
+        d = d[d["shift_s"].notna()]
+        measured = (d.index - pd.to_timedelta(d["shift_s"].to_numpy(), "s")).floor("min")
+        # Neighbouring minutes have slightly different shifts, so some land on the same minute
+        # (averaged) and leave others empty. Gaps of up to 5 minutes are filled by interpolation.
+        d = d.drop(columns="shift_s").groupby(measured).mean().reindex(grid)
+        for c in d:
+            empty = d[c].isna()
+            gap = empty.groupby((~empty).cumsum()).transform("sum")
+            d[c] = d[c].interpolate(limit_area="inside").where(~empty | (gap <= 5))
+        d.index.name = "time"
     return d.astype(np.float32)
 
 

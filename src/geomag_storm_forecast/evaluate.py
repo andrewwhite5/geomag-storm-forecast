@@ -27,15 +27,15 @@ MODELS = ROOT / "models" / "cnn2"
 TUNING = RESULTS / "storm_version_tuning.json"
 
 
-def cnn2_forecasts(dst: pd.Series, seed: int, storm_weight: int = 1) -> pd.DataFrame:
+def cnn2_forecasts(dst: pd.Series, seed: int, storm_weight: int = 1, undo_shift: bool = False) -> pd.DataFrame:
     """2nd place CNN driven by OMNI 1-minute data. Cached per seed."""
     folder = MODELS if storm_weight == 1 else MODELS.with_name(f"cnn2_storm{storm_weight}")
-    cache = folder / f"seed{seed}" / "omni_forecasts.csv"
+    cache = folder / f"seed{seed}" / ("omni_unshifted_forecasts.csv" if undo_shift else "omni_forecasts.csv")
     if cache.exists():
         return pd.read_csv(cache, index_col=0, parse_dates=True)
     from geomag_storm_forecast.models import cnn2
 
-    sw = data.omni_minute()
+    sw = data.omni_minute(undo_shift=undo_shift)
     t0 = sw.index[0]
     sw = sw.reset_index(drop=True)
     sw.insert(0, "timedelta", pd.timedelta_range(pd.Timedelta(0), periods=len(sw), freq="1min"))
@@ -56,15 +56,15 @@ def cnn2_forecasts(dst: pd.Series, seed: int, storm_weight: int = 1) -> pd.DataF
     return out
 
 
-def lstm_forecasts(dst: pd.Series, seed: int) -> pd.DataFrame:
+def lstm_forecasts(dst: pd.Series, seed: int, undo_shift: bool = False) -> pd.DataFrame:
     """Tutorial LSTM driven by OMNI 1-minute data. Cached per seed."""
     folder = ROOT / "models" / "lstm"
-    cache = folder / f"seed{seed}" / "omni_forecasts.csv"
+    cache = folder / f"seed{seed}" / ("omni_unshifted_forecasts.csv" if undo_shift else "omni_forecasts.csv")
     if cache.exists():
         return pd.read_csv(cache, index_col=0, parse_dates=True)
     from geomag_storm_forecast.models import lstm
 
-    sw = data.omni_minute()
+    sw = data.omni_minute(undo_shift=undo_shift)
     t0 = sw.index[0]
     sw["bx_gse"] = sw["bx_gsm"]  # the x axis is the same in both systems
     ok = sw[["bt", "speed"]].notna().all(axis=1).astype(float).rolling(60).max().shift(1)
@@ -82,19 +82,19 @@ def lstm_forecasts(dst: pd.Series, seed: int) -> pd.DataFrame:
     return out
 
 
-def bilstm_forecasts(dst: pd.Series, seed: int) -> pd.DataFrame:
+def bilstm_forecasts(dst: pd.Series, seed: int, undo_shift: bool = False) -> pd.DataFrame:
     """1st place model driven by OMNI 1-minute data. Cached per seed.
 
     OMNI has no field angles, so they are computed from the field components. On the MagNet
     data this reproduces its own angle columns to about 0.1 degrees.
     """
     folder = ROOT / "models" / "bilstm"
-    cache = folder / f"seed{seed}" / "omni_forecasts.csv"
+    cache = folder / f"seed{seed}" / ("omni_unshifted_forecasts.csv" if undo_shift else "omni_forecasts.csv")
     if cache.exists():
         return pd.read_csv(cache, index_col=0, parse_dates=True)
     from geomag_storm_forecast.models import bilstm
 
-    sw = data.omni_minute()
+    sw = data.omni_minute(undo_shift=undo_shift)
     t0 = sw.index[0]
     sw["bx_gse"] = sw["bx_gsm"]  # the x axis is the same in both systems
     for c in ("gse", "gsm"):
