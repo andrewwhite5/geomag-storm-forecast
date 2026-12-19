@@ -35,7 +35,7 @@ In 2,107 of the hours, the trained models had some missing input and used their 
 
 ## Question
 
-The MagNet winners (2021) were only tested publicly up to May 2022 (Nair et al. 2023). Since then, solar maximum brought much larger storms: April 2023 (about -213 nT), May 2024 (about -412 nT) and October 2024 (about -335 nT). This project asks:
+The MagNet winners (2021) were only tested publicly up to May 2022 (Nair et al. 2023). Since then, solar maximum brought much larger storms: April 2023 (-213 nT), May 2024 (-406 nT) and October 2024 (-333 nT). This project asks:
 
 1. How large are the models' errors during these storms, especially at the storm peak?
 2. Do they beat persistence and a simple physics formula when it matters?
@@ -101,6 +101,10 @@ Missing data: hours with missing truth are dropped. Hours with missing inputs us
 - Inputs are OMNI, not the real-time data the models saw in operation, so these results show the models' skill under ideal inputs, not live performance.
 - The horizon is one hour. These models can't warn about a storm days ahead.
 - Only a few intense storms exist, so per-storm results are case studies, not statistics.
+
+### Found later: an hour of lag
+
+**The trained models run about an hour late on 2021 onward.** Forecasts from all three fit the observed Dst best when moved one hour earlier (average of five runs, t+1 RMSE over all hours: 1st place 12.67 to 12.24 nT, 2nd place 13.57 to 13.07, tutorial LSTM 14.83 to 14.62). On the competition test file, the 1st and 2nd place models fit best at the labelled hour, so a general labelling error in the code is unlikely. The likely cause, not proven, is that OMNI's 1-minute data is time-shifted to when the solar wind reaches Earth's bow shock, while the models were trained on measurements stamped at the L1 satellites. The published scores use the labelled hours and are unchanged. With the hour removed, 2nd place is still better than 1st at or below -100 nT (t0 and t+1 averaged: about 38 against 55 nT). About an hour of the models' peak timing errors may come from this. This check was added on 19 December 2026, after seeing the results.
 
 ## Changes to these rules
 
