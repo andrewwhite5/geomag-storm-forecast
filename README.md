@@ -106,6 +106,13 @@ Missing data: hours with missing truth are dropped. Hours with missing inputs us
 
 **The trained models run about an hour late on 2021 onward.** Forecasts from all three fit the observed Dst best when moved one hour earlier (average of five runs, t+1 RMSE over all hours: 1st place 12.67 to 12.24 nT, 2nd place 13.57 to 13.07, tutorial LSTM 14.83 to 14.62). On the competition test file, the 1st and 2nd place models fit best at the labelled hour, so a general labelling error in the code is unlikely. The likely cause, not proven, is that OMNI's 1-minute data is time-shifted to when the solar wind reaches Earth's bow shock, while the models were trained on measurements stamped at the L1 satellites. The published scores use the labelled hours and are unchanged. With the hour removed, 2nd place is still better than 1st at or below -100 nT (t0 and t+1 averaged: about 38 against 55 nT). About an hour of the models' peak timing errors may come from this. This check was added on 19 December 2026, after seeing the results.
 
+**Testing the cause (written on 19 December 2026, before running it).** OMNI records the time shift it applied to each minute: 56 minutes on average, and about 38 minutes in hours at or below -100 nT. The test undoes that shift and reruns the same trained models, without retraining. Undoing uneven shifts leaves some minutes empty, so gaps of up to 5 minutes are filled by interpolation.
+
+- **Measure:** the lag is the shift that gives the lowest RMSE over all hours, t0 and t+1 pooled, averaged over five runs. A curve through the best whole hour and its neighbours gives fractions of an hour.
+- **Expected if the time shift is the cause:** the lag falls by about 0.9 hours in all three models.
+- **Confirmed** if, in all three, the lag falls by at least 0.5 hours and ends within 0.5 hours of zero. **Partly** if it falls by at least 0.5 hours in all three but ends further from zero. **Not supported** otherwise.
+- The published scores stay as they are, whatever the result. Scores with the shift undone are reported next to them, as an addition made after seeing the results.
+
 ## Changes to these rules
 
 - 2026-12-11, before any scoring: the training data DOI was corrected. 10.5281/zenodo.8329880 is the winners' code; the data is 10.5281/zenodo.8197443. No rule changed.
