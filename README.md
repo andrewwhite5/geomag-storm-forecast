@@ -128,6 +128,24 @@ Two things to know alongside it, both seen after the run:
 
 Run with `uv run python -m geomag_storm_forecast.lag_test`. Full numbers: `results/lag_test.json`.
 
+### Live satellite test
+
+**Written on 21 December 2026, before any model was run on this data.** The models were trained on real-time satellite measurements. OMNI differs from that in two ways: its times are shifted, and its values are cleaned up afterwards. This test reruns the same trained models, without retraining, on archived real-time data for the 27 storms (each scoring window, plus the days before it that the models need as input).
+
+It asks two things: does 2nd place still beat 1st place at storm peaks, and does the lag that remained in strong storm hours go away?
+
+- **Data:** DSCOVR 1-minute files from NOAA's archive and ACE real-time 1-minute files from NASA's archive. ACE's magnetic field comes in one coordinate system (GSM); the other (GSE) is computed. On DSCOVR, which has both, the computed values match to about 0.1 nT.
+- **Which satellite:** one per hour, never mixed within an hour. DSCOVR if the hour has at least 30 unflagged minutes of both magnetic field and plasma, else ACE if it does, else the one with more unflagged minutes. The competition data also used one satellite at a time, but switched far less often (25 times in all).
+- **Flagged readings** are kept in the main version. A strict version drops them.
+- **Checked before scoring, without looking at Dst or forecasts:** in the 24 hours before each peak, plasma data covers 88% or more of minutes in every storm. In the 2024 storm periods, OMNI's magnetic field fits this data best about 50 minutes late, and about 10 minutes or less with its time shift undone.
+
+How the results will be read:
+
+- **1st against 2nd place:** the same measure as before (average size of the t+1 peak error, 95% interval from resampling storms). It is a clear difference only if the interval excludes zero in the main version for all 27 storms. It counts as robust only if the interval also excludes zero for the 21 storms with good DSCOVR data and in the strict version.
+- **Leftover lag:** measured at or below -100 nT, on the same hours for every input. If it ends within 0.5 hours of zero in all three models, OMNI's processing explains it. If it falls by less than 0.25 hours in all three compared with OMNI with the shift undone, OMNI's processing doesn't explain it. Anything else is a partial or mixed answer.
+- **Storm by storm:** the share of good data is listed next to each storm's error.
+- The published scores stay as they are, whatever the result.
+
 ## Changes to these rules
 
 - 2026-12-11, before any scoring: the training data DOI was corrected. 10.5281/zenodo.8329880 is the winners' code; the data is 10.5281/zenodo.8197443. No rule changed.
