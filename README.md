@@ -165,7 +165,7 @@ RMSE and peak error are in nT. All rows use the same hours (the storm windows, l
 - **1st against 2nd place:** 2nd place is still 6.3 nT closer on average, but the 95% interval (-1.9 to 15.2) includes zero. The same holds for the 21 storms with good DSCOVR data (3.9 nT, -5.5 to 14.1) and with flagged readings dropped (6.1 nT, -2.1 to 14.9). The winner is closer in 13 of 27 storms. This doesn't show the two are equal: 27 storms are too few to rule out a gap of up to about 15 nT.
 - **Leftover lag: a partial answer.** It falls by about 0.65 hours in all three models compared with OMNI with the shift undone. The 1st place and tutorial models end within 0.5 hours of zero, but 2nd place ends at 0.78, so the rule for a full explanation isn't met.
 - **Storm errors fall for both top models** (1st place 59 to 49, 2nd place 45 to 38) but not for the tutorial LSTM.
-- **The biggest storms, looked at after the fact:** in the six storms at -200 nT or lower, the average peak error is 66 nT for 1st place and 40 for 2nd. In the other 21 it is 25 for both. The same split appeared with OMNI. It wasn't a pre-set comparison, and six storms are few.
+- **The biggest storms, looked at after the fact:** in the six storms at -200 nT or lower, the average peak error is 67 nT for 1st place and 40 for 2nd. In the other 21 it is 25 for both. The same split appeared with OMNI. It wasn't a pre-set comparison, and six storms are few.
 - **Correction to the plan above:** counting only up to the peak hour, plasma coverage in the 1 January 2025 storm is 87%, not 88%.
 
 Run with `uv run python -m geomag_storm_forecast.live`, then `live_test --run` for each model and `live_test --score`. Full numbers: `results/live_test.json` and `results/live_test_per_storm.csv`.
