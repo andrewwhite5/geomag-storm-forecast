@@ -19,7 +19,7 @@ Scored on 51,118 hours from 2021-01-01 to 2026-10-31, including 27 storms. Figur
 
 **Both baselines beat all the trained models, but they use information the models don't have.** The baselines start each forecast from the latest observed Dst, which the competition didn't provide to the models. So this shows that the models are less accurate than simple methods that can use recent Dst. It doesn't show that they use the solar wind less well.
 
-**The competition winner does worse than 2nd place in big storms.** Over all hours, the 1st place model has the lowest RMSE of the trained models (12.6 nT against 13.3 for 2nd place). But its average peak error is 9.7 nT larger, and the 95% interval for that difference (1.1 to 19.2) excludes zero, so this counts as a clear difference under the rule set in advance. It came closer to the peak than 2nd place in 9 of 27 storms. This result is borderline: when OMNI's time shift is undone, the gap is 8.5 nT and its interval (-0.6 to 18.5) just includes zero. See [Found later: an hour of lag](#found-later-an-hour-of-lag).
+**The competition winner does worse than 2nd place in big storms.** Over all hours, the 1st place model has the lowest RMSE of the trained models (12.6 nT against 13.3 for 2nd place). But its average peak error is 9.7 nT larger, and the 95% interval for that difference (1.1 to 19.2) excludes zero, so this counts as a clear difference under the rule set in advance. It came closer to the peak than 2nd place in 9 of 27 storms. This result is borderline: when OMNI's time shift is undone, the gap is 8.5 nT and its interval (-0.6 to 18.5) just includes zero. On real-time satellite data, like the data the models were trained on, the gap is 6.3 nT (-1.9 to 15.2), which is not a clear difference. See [Found later: an hour of lag](#found-later-an-hour-of-lag) and [Live satellite test](#live-satellite-test).
 
 **The competition data didn't show this gap.** On the 38 storms in the competition test file, found with the same storm rules, the two models are about even: the average t+1 peak error is 38 nT for the winner and 39 for 2nd place, and each came closer to the peak in 19 storms. The winner's RMSE at or below -100 nT is lower there (52 against 58 nT), but that comes from one storm (-383 nT) that 2nd place forecast badly. Without it, both score about 47. These checks were added on 18 and 19 December 2026, after seeing the 2021 onward results, and use all five training runs of each model. They don't show why a gap appears on newer storms. The winner may carry over less well, it may be more sensitive to OMNI's cleaned inputs, or the mix of storms may play a part.
 
@@ -145,6 +145,30 @@ How the results will be read:
 - **Leftover lag:** measured at or below -100 nT, on the same hours for every input. If it ends within 0.5 hours of zero in all three models, OMNI's processing explains it. If it falls by less than 0.25 hours in all three compared with OMNI with the shift undone, OMNI's processing doesn't explain it. Anything else is a partial or mixed answer.
 - **Storm by storm:** the share of good data is listed next to each storm's error.
 - The published scores stay as they are, whatever the result.
+
+**Result: no clear difference between 1st and 2nd place, and most of the leftover lag goes away.** Average of five runs per model:
+
+| Input | Model | RMSE at or below -100 nT | Lag at or below -100 nT | Average t+1 peak error |
+|---|---|---|---|---|
+| OMNI (published) | 1st place | 59.1 | 1.48 h | 36.9 |
+| | 2nd place | 44.7 | 1.99 h | 27.2 |
+| | Tutorial LSTM | 79.3 | 1.70 h | 70.1 |
+| OMNI, shift undone | 1st place | 56.3 | 0.94 h | 35.6 |
+| | 2nd place | 41.9 | 1.43 h | 27.2 |
+| | Tutorial LSTM | 77.9 | 1.09 h | 70.8 |
+| Real-time satellites | 1st place | 49.1 | 0.29 h | 34.2 |
+| | 2nd place | 37.9 | 0.78 h | 27.9 |
+| | Tutorial LSTM | 81.3 | 0.43 h | 75.6 |
+
+RMSE and peak error are in nT. All rows use the same hours (the storm windows, less a few hours the lag check needs), so the OMNI rows differ slightly from the main results.
+
+- **1st against 2nd place:** 2nd place is still 6.3 nT closer on average, but the 95% interval (-1.9 to 15.2) includes zero. The same holds for the 21 storms with good DSCOVR data (3.9 nT, -5.5 to 14.1) and with flagged readings dropped (6.1 nT, -2.1 to 14.9). The winner is closer in 13 of 27 storms. This doesn't show the two are equal: 27 storms are too few to rule out a gap of up to about 15 nT.
+- **Leftover lag: a partial answer.** It falls by about 0.65 hours in all three models compared with OMNI with the shift undone. The 1st place and tutorial models end within 0.5 hours of zero, but 2nd place ends at 0.78, so the rule for a full explanation isn't met.
+- **Storm errors fall for both top models** (1st place 59 to 49, 2nd place 45 to 38) but not for the tutorial LSTM.
+- **The biggest storms, looked at after the fact:** in the six storms at -200 nT or lower, the average peak error is 66 nT for 1st place and 40 for 2nd. In the other 21 it is 25 for both. The same split appeared with OMNI. It wasn't a pre-set comparison, and six storms are few.
+- **Correction to the plan above:** counting only up to the peak hour, plasma coverage in the 1 January 2025 storm is 87%, not 88%.
+
+Run with `uv run python -m geomag_storm_forecast.live`, then `live_test --run` for each model and `live_test --score`. Full numbers: `results/live_test.json` and `results/live_test_per_storm.csv`.
 
 ## Changes to these rules
 
